@@ -28,7 +28,7 @@ val Accents = listOf(
     Accent("gold", "ذهبي", Color(0xFFE0B252), Color(0xFF8A5A00)),
     Accent("navy", "كحلي", Color(0xFF5B8DEF), Color(0xFF1B3F8F)),
     Accent("maroon", "نبيتي", Color(0xFFE0526E), Color(0xFF9B1B36)),
-    Accent("pink", "وردي", Color(0xFFFF2D78), Color(0xFFC4104F)),
+    Accent("pink", "وردي", Color(0xFFFF2D78), Color(0xFF8E0E3E)),
 )
 
 private val accentState = androidx.compose.runtime.mutableStateOf(Accents.last().dark)
@@ -56,19 +56,21 @@ data class Palette(
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF08080A),
-    card = Color(0xFF101014),
-    line = Color(0xFF1E1E24),
-    text = Color(0xFFF3F3F6),
-    dim = Color(0xFF8A8A93),
+    bg = Color(0xFF0B0710),
+    card = Color(0xFF170F1B),
+    line = Color(0xFF2A1F30),
+    text = Color(0xFFF7F1F4),
+    dim = Color(0xFFA2939F),
 )
 
+// The light theme is warm and deep on purpose: ivory-plum paper, plum ink, a rich dark pink
+// accent. No white cards on grey, which is what made the first attempt look washed out.
 val LightPalette = Palette(
-    bg = Color(0xFFFFFFFF),
-    card = Color(0xFFFFFFFF),
-    line = Color(0xFFE6E6EC),
-    text = Color(0xFF14141A),
-    dim = Color(0xFF5F5F6B),
+    bg = Color(0xFFEADCE2),
+    card = Color(0xFFF4E9ED),
+    line = Color(0xFFD2BAC4),
+    text = Color(0xFF24101C),
+    dim = Color(0xFF6B4E5B),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }

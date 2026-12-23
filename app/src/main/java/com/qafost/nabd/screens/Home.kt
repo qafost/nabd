@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,11 +49,13 @@ import com.qafost.nabd.ui.Mono
 import com.qafost.nabd.ui.NabdCard
 import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.Pink
-import com.qafost.nabd.ui.dotGrid
+import com.qafost.nabd.ui.SpiritBackground
+import java.util.Calendar
 
 /**
- * «يومك» — the home of the «الروح» design: the day's five tasks as one list, the ring that fills
- * as they close, and the next prayer underneath. Numbers are the reference screens'.
+ * The first screen: the prayer counter and the next prayer sit at the very top, so the two things
+ * he opens the app for never need a scroll. Behind everything runs the spirit background with its
+ * translucent pink veil.
  */
 @Composable
 fun HomeScreen(
@@ -62,147 +65,165 @@ fun HomeScreen(
     onOpenAdhkar: () -> Unit = {},
 ) {
     val c = NabdTheme.colors
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val day = todayStamp()
     val ring = computeRing(state.prefs, day, state.adhkar, state.prayer)
     val done = ring.tasks.count { it.fraction >= 0.999f }
-    val next = state.prayer?.next()
 
-    Box(Modifier.fillMaxSize().dotGrid(c.text)) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("نبض", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(34.dp).clip(CircleShape).border(1.dp, c.line, CircleShape)
-                    .clickable { onNavigate(Route.Settings) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (c.bg.luminanceIsDark()) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription = null,
-                    tint = c.dim,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
-
-        Text(
-            "يومك",
-            color = c.text,
-            fontFamily = Kufi,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        )
-        Text(
-            "٥ مهام بسيطة، اخلّصها إمتى ما تحب.".arabicDigits(),
-            color = c.dim,
-            fontFamily = Kufi,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        )
-
-        Spacer(Modifier.height(10.dp))
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.card)
-                .border(1.dp, c.line, RoundedCornerShape(24.dp)).padding(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Text(
-                        if (done == 0) "ابدأ يومك" else "كلّمت $done من ${ring.tasks.size} النهاردة".arabicDigits(),
-                        color = c.text,
-                        fontFamily = Kufi,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Start,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (done == ring.tasks.size) "خلّصت كل حاجة النهاردة — ما شاء الله."
-                        else "فاضل ${ring.tasks.size - done} بس، ولسه في وقت.".arabicDigits(),
-                        color = c.dim,
-                        fontFamily = Kufi,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Start,
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Box(contentAlignment = Alignment.Center) {
-                    androidx.compose.foundation.Canvas(Modifier.size(78.dp)) {
-                        val stroke = 7.dp.toPx()
-                        drawArc(
-                            color = androidx.compose.ui.graphics.Color(0xFF2A2A31),
-                            startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                        )
-                        drawArc(
-                            color = Pink,
-                            startAngle = -90f,
-                            sweepAngle = 360f * ring.percent.coerceIn(0f, 1f),
-                            useCenter = false,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$done من ${ring.tasks.size}".arabicDigits(), color = c.text, fontFamily = Kufi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("النهاردة", color = c.dim, fontFamily = Kufi, fontSize = 9.sp)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Mono("$done من ${ring.tasks.size}".arabicDigits(), c.dim, 11)
-            Spacer(Modifier.weight(1f))
-            Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-
-        Spacer(Modifier.height(4.dp))
-        ring.tasks.forEach { task ->
-            TaskRow(task = task) {
-                when (task.key) {
-                    "quran" -> onOpenReader(state.prefs.khatmaPage.coerceIn(1, 604))
-                    "tasbih" -> onNavigate(Route.Tasbih)
-                    "adhkar_morning", "adhkar_evening" -> onOpenAdhkar()
-                    "listen" -> com.qafost.nabd.player.Playback.play(
-                        context,
-                        com.qafost.nabd.player.Playback.surah ?: 67,
-                    )
-                    else -> onNavigate(Route.Tabs)
-                }
-            }
-        }
-
-        if (next != null) {
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("بعد ${clockLeft(next.second)}", color = Pink, fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("الأذان ${next.first.time}".arabicDigits(), color = c.dim, fontFamily = Mono, fontSize = 10.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                Text("الصلاة الجاية: ${next.first.name}", color = c.text, fontFamily = Kufi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+    val prayers = state.prayer?.times?.filter { it.key != "sunrise" }.orEmpty()
+    val nowMinutes = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+    fun minutesOf(time: String): Int {
+        val parts = time.split(":")
+        return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (parts.getOrNull(1)?.toIntOrNull() ?: 0)
     }
+    val prayed = prayers.count { minutesOf(it.time) <= nowMinutes }
+    val next = state.prayer?.next()
+    val dark = c.bg.luminance() < 0.4f
+
+    SpiritBackground(dark = dark) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("نبض", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).border(1.dp, c.line, CircleShape)
+                        .clickable { onNavigate(Route.Settings) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = null,
+                        tint = c.dim,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column {
+                    Text("عداد الصلوات", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            "$prayed من ${prayers.size.coerceAtLeast(5)}".arabicDigits(),
+                            color = c.text,
+                            fontFamily = Kufi,
+                            fontSize = 27.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (prayed == 0) "لسه" else "صلّيت",
+                            color = c.dim,
+                            fontFamily = Kufi,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                }
+
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                prayers.forEach { prayer ->
+                    val isNext = next?.first?.key == prayer.key
+                    val passed = minutesOf(prayer.time) <= nowMinutes
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    when {
+                                        passed -> Pink
+                                        isNext -> Pink.copy(alpha = 0.35f)
+                                        else -> c.line
+                                    },
+                                ),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            prayer.name,
+                            color = if (isNext) Pink else if (passed) c.text else c.dim,
+                            fontFamily = Kufi,
+                            fontSize = 10.sp,
+                            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(c.card.copy(alpha = 0.72f))
+                    .border(1.dp, Pink.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("الصلاة الجاية", color = c.dim, fontFamily = Kufi, fontSize = 11.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("باقي", color = c.dim, fontFamily = Kufi, fontSize = 11.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            clockLeft(next?.second ?: 0).arabicDigits(),
+                            color = Pink,
+                            fontFamily = Mono,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            next?.first?.name ?: "—",
+                            color = c.text,
+                            fontFamily = Kufi,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "الأذان ${next?.first?.time ?: ""}".arabicDigits(),
+                            color = c.dim,
+                            fontFamily = Mono,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Mono("$done من ${ring.tasks.size}".arabicDigits(), c.dim, 11)
+            }
+            Spacer(Modifier.height(8.dp))
+            ring.tasks.forEach { task ->
+                TaskRow(task = task) {
+                    when (task.key) {
+                        "quran" -> onOpenReader(state.prefs.khatmaPage.coerceIn(1, 604))
+                        "tasbih" -> onNavigate(Route.Tasbih)
+                        "adhkar_morning", "adhkar_evening" -> onOpenAdhkar()
+                        "listen" -> com.qafost.nabd.player.Playback.play(context, com.qafost.nabd.player.Playback.surah ?: 67)
+                        else -> onNavigate(Route.Tabs)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 
     if (menu) {
@@ -227,22 +248,22 @@ private fun TaskRow(task: RingTask, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (finished) c.card.copy(alpha = 0.85f) else c.card)
-            .border(1.dp, if (finished) Pink.copy(alpha = 0.35f) else c.line, RoundedCornerShape(18.dp))
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.card.copy(alpha = 0.62f))
+            .border(1.dp, if (finished) Pink.copy(alpha = 0.35f) else c.line.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(24.dp).clip(CircleShape)
+            Modifier.size(22.dp).clip(CircleShape)
                 .background(if (finished) Pink else Color.Transparent)
                 .border(1.dp, if (finished) Pink else c.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (finished) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF08080A), modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF0B0710), modifier = Modifier.size(13.dp))
             }
         }
         Spacer(Modifier.width(10.dp))
@@ -250,16 +271,16 @@ private fun TaskRow(task: RingTask, onClick: () -> Unit) {
             if (finished) "خلص" else "ابدأ",
             color = if (finished) Pink else c.dim,
             fontFamily = Kufi,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .border(1.dp, if (finished) Pink.copy(alpha = 0.4f) else c.line, RoundedCornerShape(50))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 11.dp, vertical = 5.dp),
         )
         Spacer(Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
-            Text(task.title.arabicDigits(), color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Text(task.title.arabicDigits(), color = c.text, fontFamily = Kufi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             Text(task.detail.arabicDigits(), color = c.dim, fontFamily = Kufi, fontSize = 10.sp, textAlign = TextAlign.End)
         }
     }
@@ -273,11 +294,11 @@ private fun MenuRow(text: String, onClick: () -> Unit) {
     }
 }
 
-private fun clockLeft(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60).arabicDigits()
+private fun clockLeft(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 
 /** The home writes its numbers in Arabic-Indic digits, like the rest of the screen's text. */
 internal fun String.arabicDigits(): String = map { ch ->
     if (ch in '0'..'9') '\u0660' + (ch - '0') else ch
 }.joinToString("")
 
-private fun Color.luminanceIsDark(): Boolean = (red * 0.299f + green * 0.587f + blue * 0.114f) < 0.5f
+private fun Color.luminance(): Float = red * 0.299f + green * 0.587f + blue * 0.114f

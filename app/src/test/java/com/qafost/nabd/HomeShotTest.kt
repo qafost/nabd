@@ -37,6 +37,22 @@ class HomeShotTest {
     private fun shot(name: String, dark: Boolean) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val state = AppState(activity.applicationContext)
+        // The emulator has no network: feed the screen a real Cairo day so the render shows the
+        // counter and the next prayer the way the phone will.
+        state.prayer = com.qafost.nabd.data.PrayerDay(
+            times = listOf(
+                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:14", true),
+                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:33", false),
+                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:52", true),
+                com.qafost.nabd.data.PrayerTime("asr", "العصر", "15:04", true),
+                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "17:12", true),
+                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "18:29", true),
+            ),
+            hijri = "٣ رجب ١٤٤٨",
+            city = "Cairo",
+            lat = 30.0444,
+            lon = 31.2357,
+        )
         val view = ComposeView(activity).apply {
             setContent {
                 NabdTheme(dark = dark) {
