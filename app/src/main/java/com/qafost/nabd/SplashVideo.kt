@@ -24,11 +24,11 @@ import kotlinx.coroutines.delay
  * The opening plays the designer's own video (res/raw/splash.mp4: 1080x2340, 30fps, 150 frames,
  * 5s) on a surface at its natural speed, centre-cropped so nothing is distorted or letterboxed.
  * Behind it sits the video's own first frame as a gradient, so there is no flash before the first
- * frame is drawn. Frame 127 is the first frame the gold covers the whole screen; the player is
+ * frame is drawn. Frame 125 is the first frame the white covers the whole screen; the player is
  * frozen there so the video's own tail never shows through while the real home fades in on top.
  */
-/** Frame 127 of the gold video (150 frames, 30fps): the first frame fully covered in gold. */
-internal const val CUT_MS = 4233L
+/** Frame 125 of the brand video (150 frames, 30fps): the first frame fully covered in white. */
+internal const val CUT_MS = 4167L
 
 @Composable
 internal fun SplashVideo(onCovered: () -> Unit, onDone: () -> Unit) {
@@ -45,7 +45,7 @@ internal fun SplashVideo(onCovered: () -> Unit, onDone: () -> Unit) {
     DisposableEffect(Unit) { onDispose { runCatching { player.release() } } }
 
     LaunchedEffect(Unit) {
-        // CUT_MS is the single variable for the cut: frame 127 of 150 at 30fps (4233ms) is the first
+        // CUT_MS is the single variable for the cut: frame 125 of 150 at 30fps (4167ms) is the first
         // frame the gold covers the whole screen. Replace this number when a new video arrives.
         val cutMs = CUT_MS
         val started = System.currentTimeMillis()
@@ -67,7 +67,7 @@ internal fun SplashVideo(onCovered: () -> Unit, onDone: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0E060C), Color(0xFF250B1C), Color(0xFF230718)),
+                    listOf(Color(0xFFFE5285), Color(0xFFFD2F78), Color(0xFFBF37D7)),
                 ),
             ),
     ) {
