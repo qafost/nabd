@@ -170,7 +170,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf(
         "اليوم" to Icons.Rounded.GraphicEq,
         "المصحف" to Icons.Rounded.MenuBook,
-        "الذكر" to Icons.Rounded.Circle,
+        "الذكر" to null,
     )
     Row(
         modifier = Modifier
@@ -191,12 +191,17 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (on) Pink else c.dim,
-                    modifier = Modifier.size(20.dp),
-                )
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (on) Pink else c.dim,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    // سبحة: حلقة خرز، بدل الدايرة الفاضية
+                    BeadsGlyph(tint = if (on) Pink else c.dim, modifier = Modifier.size(20.dp))
+                }
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = label,
@@ -207,6 +212,29 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** A ring of prayer beads, for the الذكر tab. */
+@Composable
+fun BeadsGlyph(tint: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val r = size.minDimension / 2f
+        val centre = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val ring = r * 0.74f
+        val dot = r * 0.17f
+        for (i in 0 until 10) {
+            val a = (Math.PI * 2 * i / 10.0) - Math.PI / 2
+            drawCircle(
+                color = tint,
+                radius = dot,
+                center = androidx.compose.ui.geometry.Offset(
+                    centre.x + (ring * kotlin.math.cos(a)).toFloat(),
+                    centre.y + (ring * kotlin.math.sin(a)).toFloat(),
+                ),
+            )
+        }
+        drawCircle(color = tint, radius = dot * 1.15f, center = centre)
     }
 }
 

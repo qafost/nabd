@@ -142,6 +142,7 @@ fun DayScreen(
                         isNext = next?.first?.key == prayer.key,
                         passed = minutesOf(prayer.time) <= nowMinutes,
                         leftMinutes = if (next?.first?.key == prayer.key) next.second else 0,
+                        tomorrow = next != null && minutesOf(next.first.time) <= nowMinutes,
                         rule = rules[prayer.key] ?: Iqama.Rule(),
                         onIqama = onOpenIqama,
                     )
@@ -248,6 +249,7 @@ private fun PrayerRow(
     leftMinutes: Int,
     rule: Iqama.Rule,
     onIqama: () -> Unit,
+    tomorrow: Boolean = false,
 ) {
     val c = NabdTheme.colors
     val iqamaTime = Iqama.at(prayer.time, rule)
@@ -272,6 +274,18 @@ private fun PrayerRow(
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             if (isNext) {
                 Row(verticalAlignment = Alignment.Bottom) {
+                    if (tomorrow) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, Pink.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .background(Pink.copy(alpha = 0.12f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                        ) {
+                            Text("بكرة", color = Pink, fontFamily = Plex, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         prayer.name,
                         color = c.text,
