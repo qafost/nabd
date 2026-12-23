@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +36,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.qafost.nabd.AppState
+import com.qafost.nabd.BuildConfig
 import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.notify.AdhkarNotifications
+import com.qafost.nabd.updates.Updates
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.ui.Divider
 import com.qafost.nabd.ui.NabdTheme
@@ -49,6 +53,40 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     val c = NabdTheme.colors
     val context = LocalContext.current
     var reciterOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf("") }
+    var updateBusy by remember { mutableStateOf(false) }
+
+    fun runUpdate() {
+        if (updateBusy) return
+        scope.launch {
+            updateBusy = true
+            updateStatus = "جارٍ التحقق من آخر إصدار…"
+            val latest = Updates.latest()
+            if (latest == null) {
+                updateStatus = "تعذّر الوصول لصفحة الإصدارات — جرّب تاني"
+                updateBusy = false
+                return@launch
+            }
+            if (latest.versionCode <= BuildConfig.VERSION_CODE) {
+                updateStatus = "إنت على آخر إصدار (${BuildConfig.VERSION_NAME})"
+                updateBusy = false
+                return@launch
+            }
+            updateStatus = "جارٍ تنزيل ${latest.versionName}…"
+            val file = runCatching {
+                Updates.download(context, latest) { p -> updateStatus = "جارٍ التنزيل ${(p * 100).toInt()}%" }
+            }.getOrNull()
+            if (file == null) {
+                updateStatus = "فشل التنزيل — افتح صفحة الإصدار ونزّل يدويًا"
+                updateBusy = false
+                return@launch
+            }
+            val started = runCatching { Updates.install(context, file) }.isSuccess
+            updateStatus = if (started) "تم التنزيل — أكمل التسطيب من الشاشة" else "تم التنزيل بس التسطيب مش اتفتح — افتح صفحة الإصدار"
+            updateBusy = false
+        }
+    }
     var qualityOpen by remember { mutableStateOf(false) }
     var methodOpen by remember { mutableStateOf(false) }
 
@@ -99,7 +137,30 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 Divider()
             }
             SwitchRow("المظهر الداكن", state.dark) { state.dark = it; state.prefs.dark = it }
-            NavRow("عن التطبيق", "الإصدار 1.2") {}
+            GroupLabel("التحديثات")
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("تحقق من التحديثات", color = c.text, fontSize = 15.sp)
+                    if (updateStatus.isNotEmpty()) {
+                        Text(updateStatus, color = if (updateStatus.startsWith("إنت على")) c.dim else Pink, fontSize = 11.sp)
+                    }
+                }
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .border(1.dp, Pink, CircleShape)
+                        .clickable { runUpdate() }
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                ) {
+                    Text(if (updateBusy) "…" else "تحقق", color = Pink, fontSize = 12.sp)
+                }
+            }
+            Divider()
+            NavRow("فتح صفحة الإصدار", "") { Updates.openReleasePage(context) }
+            NavRow("عن التطبيق", "الإصدار ${BuildConfig.VERSION_NAME}") {}
             Spacer(Modifier.height(30.dp))
         }
     }
