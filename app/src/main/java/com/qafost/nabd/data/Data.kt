@@ -243,11 +243,21 @@ object DayMath {
 }
 
 class Prefs(context: Context) {
-    private val sp = context.getSharedPreferences("nabd", Context.MODE_PRIVATE)
+    private val raw = context.getSharedPreferences("nabd", Context.MODE_PRIVATE)
 
-    /** Bumped on every write so any screen reading it recomposes at once — no restart needed. */
+    /**
+     * Bumped on every write. Every pref READ goes through [sp], which touches it, so a screen that
+     * reads a value during composition is subscribed to it: the write recomposes that screen in the
+     * same frame. This is the single fix for "the switch only shows as off after a restart".
+     */
     var revision by androidx.compose.runtime.mutableStateOf(0)
         private set
+
+    private val sp: android.content.SharedPreferences
+        get() {
+            revision // subscribe the caller to every write
+            return raw
+        }
 
     private fun saved() { revision++ }
 
