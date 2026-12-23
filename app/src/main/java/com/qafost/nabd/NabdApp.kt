@@ -157,9 +157,7 @@ fun NabdRoot(context: Context) {
                 // The splash draws underneath; the app fades and scales in on top of it while the
                 // covering circle finishes, so the home screen is already there when it lands.
                 if (!splashDone) {
-                    SplashView(
-                        dark = dark,
-                        accent = if (dark) accent.dark else accent.light,
+                    SplashVideo(
                         onCovered = { covered = true },
                         onDone = {
                             splashDone = true
