@@ -309,7 +309,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
             }
             Divider()
             NavRow("فتح صفحة الإصدار", "") { Updates.openReleasePage(context) }
-            NavRow("عن التطبيق", "الإصدار ${BuildConfig.VERSION_NAME}") {}
+            // «عن التطبيق»: the installed version and the key it is signed with, so a device whose
+            // updates are refused can be diagnosed without a cable.
+            NavRow("عن التطبيق", "الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") {}
+            NavRow("بصمة التوقيع", signatureFingerprint(context)) {}
             Spacer(Modifier.height(30.dp))
         }
     }
@@ -326,6 +329,17 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
         )
     }
 }
+
+/** The signing certificate fingerprint of the installed APK, short enough to read out loud. */
+private fun signatureFingerprint(context: android.content.Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(
+        context.packageName,
+        android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES,
+    )
+    val signer = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return@runCatching "—"
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
+    digest.take(4).joinToString("") { "%02x".format(it) }
+}.getOrDefault("—")
 
 @Composable
 private fun GroupLabel(text: String) {
