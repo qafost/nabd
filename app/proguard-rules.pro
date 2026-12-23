@@ -1,0 +1,3 @@
+-keep class com.qafost.nabd.player.PlaybackService { *; }
+-keep class com.qafost.nabd.notify.PrayerReceiver { *; }
+-dontwarn org.jetbrains.annotations.**

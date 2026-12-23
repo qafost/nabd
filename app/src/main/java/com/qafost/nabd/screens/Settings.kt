@@ -50,7 +50,7 @@ import com.qafost.nabd.ui.Pink
 import com.qafost.nabd.ui.TopBar
 
 @Composable
-fun SettingsScreen(state: AppState, onBack: () -> Unit) {
+fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) -> Unit = {}) {
     val c = NabdTheme.colors
     val context = LocalContext.current
     var reciterOpen by remember { mutableStateOf(false) }
@@ -165,7 +165,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         Modifier
                             .clip(RoundedCornerShape(50))
                             .border(1.dp, if (selected) Pink else c.line, RoundedCornerShape(50))
-                            .clickable { state.themeMode = mode; state.prefs.themeMode = mode }
+                            .clickable { state.themeMode = mode; state.prefs.themeMode = mode; onThemeMode(mode) }
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                     ) {
                         Text(label, color = if (selected) Pink else c.dim, fontSize = 12.sp)

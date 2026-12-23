@@ -17,8 +17,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Hand the splash over immediately: nothing is read from disk or the network before the first frame.
+        Startup.begin()
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        Startup.mark("onCreate")
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -27,6 +29,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent { NabdRoot(this) }
+        Startup.mark("setContent called")
 
         // Everything that is not needed for the first frame happens after it.
         lifecycleScope.launch(Dispatchers.IO) {
