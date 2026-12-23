@@ -93,12 +93,12 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             color = c.text,
             fontFamily = Kufi,
             fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Start,
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
         )
         Text(
-            "5 مهام بسيطة، اخلّصها إمتى ما تحب.",
+            "٥ مهام بسيطة، اخلّصها إمتى ما تحب.".arabicDigits(),
             color = c.dim,
             fontFamily = Kufi,
             fontSize = 13.sp,
@@ -114,17 +114,17 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                     Text(
-                        if (done == 0) "ابدأ يومك" else "كلّمت $done من ${ring.tasks.size} النهاردة",
+                        if (done == 0) "ابدأ يومك" else "كلّمت $done من ${ring.tasks.size} النهاردة".arabicDigits(),
                         color = c.text,
                         fontFamily = Kufi,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Start,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (done == ring.tasks.size) "خلّصت كل حاجة النهاردة — ما شاء الله."
-                        else "فاضل ${ring.tasks.size - done} بس، ولسه في وقت.",
+                        else "فاضل ${ring.tasks.size - done} بس، ولسه في وقت.".arabicDigits(),
                         color = c.dim,
                         fontFamily = Kufi,
                         fontSize = 12.sp,
@@ -153,7 +153,7 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$done/${ring.tasks.size}", color = c.text, fontFamily = Kufi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("$done من ${ring.tasks.size}".arabicDigits(), color = c.text, fontFamily = Kufi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text("النهاردة", color = c.dim, fontFamily = Kufi, fontSize = 9.sp)
                     }
                 }
@@ -162,9 +162,9 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
 
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Mono("$done من ${ring.tasks.size}", c.dim, 11)
+            Mono("$done من ${ring.tasks.size}".arabicDigits(), c.dim, 11)
             Spacer(Modifier.weight(1f))
-            Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -189,7 +189,7 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("بعد ${clockLeft(next.second)}", color = Pink, fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("الأذان ${next.first.time}", color = c.dim, fontFamily = Mono, fontSize = 10.sp)
+                    Text("الأذان ${next.first.time}".arabicDigits(), color = c.dim, fontFamily = Mono, fontSize = 10.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Text("الصلاة الجاية: ${next.first.name}", color = c.text, fontFamily = Kufi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -253,8 +253,8 @@ private fun TaskRow(task: RingTask, onClick: () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
-            Text(task.title, color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-            Text(task.detail, color = c.dim, fontFamily = Kufi, fontSize = 10.sp, textAlign = TextAlign.End)
+            Text(task.title.arabicDigits(), color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Text(task.detail.arabicDigits(), color = c.dim, fontFamily = Kufi, fontSize = 10.sp, textAlign = TextAlign.End)
         }
     }
 }
@@ -267,6 +267,11 @@ private fun MenuRow(text: String, onClick: () -> Unit) {
     }
 }
 
-private fun clockLeft(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+private fun clockLeft(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60).arabicDigits()
+
+/** The home writes its numbers in Arabic-Indic digits, like the rest of the screen's text. */
+internal fun String.arabicDigits(): String = map { ch ->
+    if (ch in '0'..'9') '\u0660' + (ch - '0') else ch
+}.joinToString("")
 
 private fun Color.luminanceIsDark(): Boolean = (red * 0.299f + green * 0.587f + blue * 0.114f) < 0.5f
