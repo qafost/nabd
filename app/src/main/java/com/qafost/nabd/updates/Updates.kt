@@ -28,8 +28,31 @@ object Updates {
     const val RELEASES_PAGE = "https://github.com/qafost/nabd/releases/latest"
     private const val API = "https://api.github.com/repos/qafost/nabd/releases/latest"
 
+    /**
+     * The APK and its version.json also live on a branch of the repository, served straight from
+     * raw.githubusercontent.com. Some networks refuse the release-asset host, so this is tried
+     * first and the release API is the fallback.
+     */
+    private const val MIRROR = "https://raw.githubusercontent.com/qafost/nabd/dl/dl"
+
     suspend fun latest(): LatestRelease? = withContext(Dispatchers.IO) {
-        runCatching {
+        fromMirror() ?: fromRelease()
+    }
+
+    private fun fromMirror(): LatestRelease? = runCatching {
+        val meta = JSONObject(get("$MIRROR/version.json"))
+        val code = meta.optInt("versionCode", 0)
+        if (code <= 0) return@runCatching null
+        LatestRelease(
+            versionCode = code,
+            versionName = meta.optString("versionName", "$code"),
+            apkUrl = meta.optString("apk", "$MIRROR/nabd.apk"),
+            pageUrl = RELEASES_PAGE,
+            size = meta.optLong("size", 0L),
+        )
+    }.getOrNull()
+
+    private fun fromRelease(): LatestRelease? = runCatching {
             val root = JSONObject(get(API))
             val tag = root.optString("tag_name").removePrefix("v")
             val page = root.optString("html_url").ifBlank { RELEASES_PAGE }
@@ -56,7 +79,6 @@ object Updates {
             }
             LatestRelease(code, name, apk!!, page, size)
         }.getOrNull()
-    }
 
     suspend fun download(context: Context, latest: LatestRelease, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
