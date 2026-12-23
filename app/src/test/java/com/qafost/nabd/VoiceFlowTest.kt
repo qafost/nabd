@@ -9,6 +9,7 @@ import com.qafost.nabd.data.Prefs
 import com.qafost.nabd.screens.VoiceAskScreen
 import com.qafost.nabd.ui.NabdTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,11 +32,11 @@ class VoiceFlowTest {
         val p = prefs()
         p.voiceAsked = false
         rule.setContent { NabdTheme(dark = true) { VoiceAskScreen(p) { } } }
-        rule.onNodeWithText("اسمع السؤال").assertExists()
-        rule.onNodeWithText("صوت راجل").assertDoesNotExist()
-        rule.onNodeWithText("اسمع السؤال").performClick()
-        rule.onNodeWithText("صوت راجل").assertExists()
-        rule.onNodeWithText("صوت ست").assertExists()
+        rule.onNodeWithText("يلا نبدأ").assertExists()
+        rule.onNodeWithText("راجل").assertDoesNotExist()
+        rule.onNodeWithText("يلا نبدأ").performClick()
+        rule.onNodeWithText("راجل").assertExists()
+        rule.onNodeWithText("ست").assertExists()
     }
 
     @Test
@@ -44,9 +45,8 @@ class VoiceFlowTest {
         p.voiceAsked = false
         var chosen: String? = null
         rule.setContent { NabdTheme(dark = true) { VoiceAskScreen(p) { chosen = it } } }
-        rule.onNodeWithText("اسمع السؤال").performClick()
-        rule.onNodeWithText("صوت راجل").performClick()
         rule.onNodeWithText("يلا نبدأ").performClick()
+        rule.onNodeWithText("راجل").performClick()
         assertEquals("male", p.voiceGender)
         assertTrue("الشاشة اتخطّت", p.voiceAsked)
         assertEquals("male", chosen)
@@ -60,6 +60,7 @@ class VoiceFlowTest {
         rule.setContent { NabdTheme(dark = true) { VoiceAskScreen(p) { chosen = it } } }
         rule.onNodeWithText("من غير صوت").performClick()
         assertEquals("off", p.voiceGender)
+        assertFalse("الصوت اتقفل", p.voiceOn)
         assertTrue(p.voiceAsked)
         assertEquals("off", chosen)
     }

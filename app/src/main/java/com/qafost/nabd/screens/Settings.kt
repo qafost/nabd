@@ -129,7 +129,11 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
             }
             SwitchRow("اهتزاز السبحة", state.prefs.vibration) { state.prefs.vibration = it }
 
-            GroupLabel("صوت التطبيق")
+            GroupLabel("الصوت معاك")
+            SwitchRow("الصوت معاك", state.prefs.voiceOn) {
+                state.prefs.voiceOn = it
+                if (!it) Voice.stop()
+            }
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -161,8 +165,11 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    if (state.prefs.voiceGender == "off") "الصوت مقفول — الجولة بتكمل بالنص بس"
-                    else "هيتكلم معاك في أول تشغيل وفي الجولة",
+                    when {
+                        !state.prefs.voiceOn -> "الصوت مقفول — بيشرح بالنص بس"
+                        state.prefs.voiceGender == "off" -> "الصوت مقفول — بيشرح بالنص بس"
+                        else -> "بيشرحلك كل شاشة أول مرة، والبلوب في كل صفحة"
+                    },
                     color = c.dim,
                     fontFamily = Kufi,
                     fontSize = 12.sp,

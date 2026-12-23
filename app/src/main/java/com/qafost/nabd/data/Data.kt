@@ -300,6 +300,24 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("voice_asked", false)
         set(v) { sp.edit().putBoolean("voice_asked", v).commit(); saved() }
 
+    /** «الصوت معاك» — the companion keeps explaining screens while this is on. */
+    var voiceOn: Boolean
+        get() = sp.getBoolean("voice_on", true)
+        set(v) { sp.edit().putBoolean("voice_on", v).commit(); saved() }
+
+    /** Screens whose spoken line was already played, comma separated. */
+    var voiceHeard: String
+        get() = sp.getString("voice_heard", "") ?: ""
+        set(v) { sp.edit().putString("voice_heard", v).commit(); saved() }
+
+    fun heard(key: String): Boolean = voiceHeard.split(",").contains(key)
+
+    fun markHeard(key: String) {
+        if (!heard(key)) {
+            voiceHeard = (voiceHeard.split(",").filter { it.isNotBlank() } + key).joinToString(",")
+        }
+    }
+
     /** True once the spoken tour has been seen. */
     var tourDone: Boolean
         get() = sp.getBoolean("tour_done", false)

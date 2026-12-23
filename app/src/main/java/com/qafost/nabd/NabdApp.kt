@@ -1,7 +1,5 @@
 package com.qafost.nabd
 
-import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -48,15 +47,16 @@ import com.qafost.nabd.data.Prefs
 import com.qafost.nabd.data.QuranData
 import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.player.Playback
+import com.qafost.nabd.player.Voice
 import com.qafost.nabd.screens.AdhkarScreen
 import com.qafost.nabd.screens.DuaScreen
+import com.qafost.nabd.screens.GuideBubble
 import com.qafost.nabd.screens.HomeScreen
 import com.qafost.nabd.screens.LibraryScreen
 import com.qafost.nabd.screens.PrayerScreen
 import com.qafost.nabd.screens.QiblaScreen
 import com.qafost.nabd.screens.ReaderScreen
 import com.qafost.nabd.screens.SettingsScreen
-import com.qafost.nabd.screens.TourOverlay
 import com.qafost.nabd.screens.VoiceAskScreen
 import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
@@ -67,6 +67,12 @@ import com.qafost.nabd.ui.setAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.qafost.nabd.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import android.content.Context
+import androidx.activity.compose.BackHandler
 
 sealed class Route {
     data object Tabs : Route()
@@ -122,13 +128,10 @@ fun NabdRoot(context: Context) {
                 val s = state
                 if (ready && s != null) {
                     var voiceAsked by remember { mutableStateOf(s.prefs.voiceAsked) }
-                    var tourDone by remember { mutableStateOf(s.prefs.tourDone) }
                     Box(Modifier.fillMaxSize()) {
                         AppContent(s, onThemeMode = { themeMode = it })
                         if (!voiceAsked) {
                             VoiceAskScreen(s.prefs) { voiceAsked = true }
-                        } else if (!tourDone) {
-                            TourOverlay(s.prefs) { tourDone = true }
                         }
                     }
                 } else {
@@ -144,53 +147,22 @@ fun NabdRoot(context: Context) {
 
 @Composable
 private fun SplashView(dark: Boolean, accent: Color, onDone: () -> Unit) {
-    val background = if (dark) Color(0xFF08080A) else Color(0xFFFFFFFF)
-    val text = if (dark) Color(0xFFF3F3F6) else Color(0xFF14141A)
-    val dim = if (dark) Color(0xFF8A8A93) else Color(0xFF5F5F6B)
-    val progress = remember { Animatable(0f) }
-
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(durationMillis = 700, easing = LinearOutSlowInEasing))
-        delay(320)
+        delay(1020)
+        Startup.mark("splash done")
         onDone()
     }
-
-    Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.height(84.dp).fillMaxWidth(0.42f)) {
-                val dotColor = if (dark) Color(0xFFF3F3F6) else Color(0xFF14141A)
-                val fracs = listOf(0.42f, 0.62f, 0.30f, 0.52f)
-                val bw = size.width * 0.15f
-                val gap = (size.width - bw * 4) / 3f
-                val base = size.height * 0.9f
-                fracs.forEachIndexed { i, f ->
-                    val phase = ((progress.value - i * 0.13f) / 0.5f).coerceIn(0f, 1f)
-                    if (phase > 0f) {
-                        val h = base * (f / 0.62f) * phase
-                        drawRoundRect(
-                            color = accent,
-                            topLeft = Offset(i * (bw + gap), size.height - h),
-                            size = Size(bw, h),
-                            cornerRadius = CornerRadius(bw / 2f, bw / 2f),
-                        )
-                    }
-                }
-                val dotPhase = ((progress.value - 0.55f) / 0.35f).coerceIn(0f, 1f)
-                if (dotPhase > 0f) {
-                    val dot = bw * 0.85f * dotPhase
-                    drawRoundRect(
-                        color = dotColor,
-                        topLeft = Offset(bw + gap + (bw - dot) / 2f, 0f),
-                        size = Size(dot, dot),
-                        cornerRadius = CornerRadius(dot * 0.25f, dot * 0.25f),
-                    )
-                }
-            }
-            Spacer(Modifier.height(26.dp))
-            Text("نبض", color = text, fontFamily = Kufi, fontSize = 38.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(10.dp))
-            Text("قرآنك في يومك", color = dim, fontFamily = Kufi, fontSize = 13.sp, textAlign = TextAlign.Center)
-        }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(if (dark) Color(0xFF08080A) else Color(0xFFFFFFFF)),
+    ) {
+        Image(
+            painter = painterResource(if (dark) R.drawable.splash_dark else R.drawable.splash_light),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
     }
 }
 
@@ -204,6 +176,18 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
         Startup.mark("home composed")
         runCatching { activity?.reportFullyDrawn() }
     }
+
+    // Which recorded line explains the screen the user is on right now.
+    val guideKey = when (val r = route) {
+        is Route.Tabs -> when (tab) { 0 -> "home"; 1 -> "adhkar"; 2 -> "prayer"; else -> "library" }
+        is Route.Reader -> "reader"
+        is Route.Qibla -> "qibla"
+        is Route.Tasbih -> "adhkar"
+        is Route.Dua -> "dua"
+        is Route.Settings -> "settings"
+    }
+    val guideContext = LocalContext.current
+    LaunchedEffect(guideKey) { Voice.explain(guideContext, state.prefs, guideKey) }
 
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -232,6 +216,13 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
                 Box(Modifier.navigationBarsPadding())
             }
         }
+        GuideBubble(
+            prefs = state.prefs,
+            screenKey = guideKey,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, bottom = if (route is Route.Tabs) 84.dp else 20.dp),
+        )
     }
     BackHandler(enabled = route !is Route.Tabs) { route = Route.Tabs }
 }

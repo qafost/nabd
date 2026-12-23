@@ -1,19 +1,33 @@
 package com.qafost.nabd.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,10 +39,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafost.nabd.data.Prefs
@@ -36,19 +57,58 @@ import com.qafost.nabd.player.Voice
 import com.qafost.nabd.ui.Kufi
 import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.Pink
-import com.qafost.nabd.ui.WaveMark
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** The companion: an irregular, softly moving blob. Placeholder art until the Lottie lands. */
+@Composable
+fun Blob(size: Dp = 64.dp, modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "blob")
+    val phase by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+        label = "phase",
+    )
+    Canvas(modifier.size(size)) {
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val r = this.size.minDimension / 2f * 0.94f
+        val path = Path()
+        val points = 12
+        for (i in 0..points) {
+            val a = (i.toFloat() / points) * 2f * PI.toFloat()
+            val wobble = 1f + 0.07f * sin(a * 3f + phase * 2f * PI.toFloat())
+            val x = cx + cos(a) * r * wobble
+            val y = cy + sin(a) * r * wobble
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(Pink, Color(0xFF7C4DFF)),
+                start = Offset(0f, 0f),
+                end = Offset(this.size.width, this.size.height),
+            ),
+        )
+        drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx - r * 0.30f, cy - r * 0.14f))
+        drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx + r * 0.30f, cy - r * 0.14f))
+        drawCircle(Color(0xFF08080A), radius = r * 0.16f, center = Offset(cx, cy + r * 0.26f))
+    }
+}
 
 /**
- * First run: the app asks, in a recorded voice, whether it should talk with a man's or a woman's
- * voice. No audio starts on its own — the user taps «اسمع السؤال» first, then each option plays its
- * own sample, so the app never speaks in a public place without a tap.
+ * First run: the blob, one line, and one button with a shadow. Tapping it plays the recorded
+ * question and reveals the two small choices underneath — nothing speaks before that tap.
  */
 @Composable
 fun VoiceAskScreen(prefs: Prefs, onDone: (String) -> Unit) {
     val c = NabdTheme.colors
     val context = LocalContext.current
-    var heard by remember { mutableStateOf(false) }
-    var pick by remember { mutableStateOf(if (prefs.voiceGender == "off") "female" else prefs.voiceGender) }
+    var started by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -60,202 +120,146 @@ fun VoiceAskScreen(prefs: Prefs, onDone: (String) -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            WaveMark(bar = c.text, dot = Pink)
-            Spacer(Modifier.height(22.dp))
+            Blob(size = 96.dp)
+            Spacer(Modifier.height(26.dp))
             Text(
-                "نبض بيتكلم معاك",
+                "أنا نبض، هرافقك في التطبيق وأشرحلك كل حاجة.",
                 color = c.text,
                 fontFamily = Kufi,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 24.sp,
+                fontSize = 17.sp,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "تحب أكمل معاك بصوت راجل، ولا بصوت ست؟",
-                color = c.dim,
-                fontFamily = Kufi,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(30.dp))
 
-            if (!heard) {
-                Choice("اسمع السؤال", selected = false) {
-                    Voice.play(context, "f1")
-                    heard = true
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Choice("صوت ست", selected = pick == "female") {
-                        pick = "female"
-                        Voice.play(context, "f1")
+            Box(
+                Modifier
+                    .shadow(18.dp, RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50))
+                    .background(Pink)
+                    .clickable {
+                        if (!started) {
+                            Voice.play(context, "f1")
+                            started = true
+                        } else {
+                            prefs.voiceGender = "female"
+                            prefs.voiceAsked = true
+                            Voice.play(context, "f2")
+                            onDone("female")
+                        }
                     }
-                    Choice("صوت راجل", selected = pick == "male") {
-                        pick = "male"
-                        Voice.play(context, "m1")
+                    .padding(horizontal = 40.dp, vertical = 16.dp),
+            ) {
+                Text(
+                    "يلا نبدأ",
+                    color = Color(0xFF08080A),
+                    fontFamily = Kufi,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
+                )
+            }
+
+            if (started) {
+                Spacer(Modifier.height(22.dp))
+                Text("أكمّل بصوت مين؟", color = c.dim, fontFamily = Kufi, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SmallChoice("ست") {
+                        prefs.voiceGender = "female"
+                        prefs.voiceAsked = true
+                        Voice.play(context, "f2")
+                        onDone("female")
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-                Choice("يلا نبدأ", selected = true) {
-                    prefs.voiceGender = pick
-                    prefs.voiceAsked = true
-                    Voice.play(context, if (pick == "male") "m2" else "f2")
-                    onDone(pick)
+                    SmallChoice("راجل") {
+                        prefs.voiceGender = "male"
+                        prefs.voiceAsked = true
+                        Voice.play(context, "m2")
+                        onDone("male")
+                    }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             Text(
                 "من غير صوت",
                 color = c.dim,
                 fontFamily = Kufi,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .clickable {
                         Voice.stop()
+                        prefs.voiceOn = false
                         prefs.voiceGender = "off"
                         prefs.voiceAsked = true
                         onDone("off")
                     }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
     }
 }
 
 @Composable
-private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun SmallChoice(text: String, onClick: () -> Unit) {
     val c = NabdTheme.colors
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Pink else c.card)
-            .border(1.dp, if (selected) Pink else c.line, RoundedCornerShape(50))
+            .background(c.card)
+            .border(1.dp, c.line, RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 22.dp, vertical = 13.dp),
+            .padding(horizontal = 24.dp, vertical = 11.dp),
     ) {
-        Text(
-            text,
-            color = if (selected) Color(0xFF08080A) else c.text,
-            fontFamily = Kufi,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-        )
+        Text(text, color = c.text, fontFamily = Kufi, fontSize = 14.sp)
     }
 }
 
-private data class TourStep(val title: String, val body: String)
-
 /**
- * The three spoken steps. Each step plays its own recorded line (f3/f4/f5 or m3/m4/m5) when it
- * appears; with the voice off the same steps run on text alone.
+ * The floating companion that follows the user between screens: it explains the screen it sits on,
+ * can be dragged, and fades away on its own after a while.
  */
 @Composable
-fun TourOverlay(prefs: Prefs, onFinish: () -> Unit) {
-    val c = NabdTheme.colors
+fun GuideBubble(prefs: Prefs, screenKey: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val steps = remember {
-        listOf(
-            TourStep(
-                "المواقيت",
-                "المواقيت محسوبة لمكانك بطريقة الهيئة المصرية العامة للمساحة، وبتتحدّث لوحدها. تقدر تفتح القبلة من هنا.",
-            ),
-            TourStep(
-                "القرآن والأذكار",
-                "اقرأ وردك بالخط العثماني، واسمع لأي قارئ، والأذكار كلها بعدّاداتها في تبويب واحد.",
-            ),
-            TourStep(
-                "الأذان والإعدادات",
-                "تظبط الأذان لأي صلاة لوحدها، صوت التطبيق، ولون التطبيق — كل حاجة بتتحفظ في نفس اللحظة.",
-            ),
-        )
-    }
-    var index by remember { mutableStateOf(0) }
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+    var visible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(index) {
-        if (Voice.isOn(prefs.voiceGender)) {
-            Voice.play(context, Voice.stepFile(prefs.voiceGender, index + 1))
+    LaunchedEffect(screenKey, prefs.voiceOn, prefs.voiceGender) {
+        visible = prefs.voiceOn && prefs.voiceGender != "off"
+        if (visible) {
+            delay(9000)
+            visible = false
         }
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color(0xE608080A))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
-        contentAlignment = Alignment.BottomCenter,
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + scaleIn(initialScale = 0.7f),
+        exit = fadeOut() + scaleOut(targetScale = 0.7f),
+        modifier = modifier,
     ) {
-        Column(
+        Box(
             Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(c.card)
-                .border(1.dp, c.line, RoundedCornerShape(24.dp))
-                .padding(22.dp),
+                .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
+                .size(64.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        offsetX += drag.x
+                        offsetY += drag.y
+                    }
+                }
+                .clickable { Voice.explain(context, prefs, screenKey, force = true) },
+            contentAlignment = Alignment.Center,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                steps.indices.forEach { i ->
-                    Box(
-                        Modifier
-                            .height(4.dp)
-                            .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (i <= index) Pink else c.line),
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                steps[index].title,
-                color = c.text,
-                fontFamily = Kufi,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(steps[index].body, color = c.dim, fontFamily = Kufi, fontSize = 14.sp, lineHeight = 22.sp)
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Pink)
-                        .clickable {
-                            if (index < steps.lastIndex) {
-                                index += 1
-                            } else {
-                                Voice.stop()
-                                prefs.tourDone = true
-                                onFinish()
-                            }
-                        }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        if (index < steps.lastIndex) "التالي" else "يلا نبدأ",
-                        color = Color(0xFF08080A),
-                        fontFamily = Kufi,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                    )
-                }
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .border(1.dp, c.line, RoundedCornerShape(50))
-                        .clickable {
-                            Voice.stop()
-                            prefs.tourDone = true
-                            onFinish()
-                        }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    Text("تخطّي", color = c.dim, fontFamily = Kufi, fontSize = 14.sp)
-                }
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .shadow(16.dp, CircleShape)
+                    .clip(CircleShape),
+            ) {
+                Blob(size = 56.dp)
             }
         }
     }
