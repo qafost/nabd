@@ -25,7 +25,7 @@ fun SpiritBackground(dark: Boolean, modifier: Modifier = Modifier, content: @Com
     val middle = if (dark) Color(0xFF0B0710) else Color(0xFFEADCE2)
     val bottom = if (dark) Color(0xFF0A0610) else Color(0xFFE4D4DC)
     val glow = if (dark) Color(0xFFFF2D78).copy(alpha = 0.16f) else Color(0xFF8E0E3E).copy(alpha = 0.08f)
-    val lattice = if (dark) Color.White.copy(alpha = 0.05f) else Color(0xFF8E0E3E).copy(alpha = 0.07f)
+    val lattice = if (dark) Color.White.copy(alpha = 0.05f) else Color(0xFF8E0E3E).copy(alpha = 0.035f)
     val veilTop = if (dark) Color(0xFFFF2D78).copy(alpha = 0.07f) else Color(0xFF8E0E3E).copy(alpha = 0.05f)
     val veilBottom = Color.Transparent
 
@@ -54,7 +54,7 @@ fun SpiritBackground(dark: Boolean, modifier: Modifier = Modifier, content: @Com
 
 /** A faint eight-point star lattice: two squares per cell, one rotated, drawn as hair lines. */
 private fun DrawScope.lattice(color: Color) {
-    val cell = 96.dp.toPx()
+    val cell = 132.dp.toPx()
     val stroke = 0.7.dp.toPx()
     var y = -cell
     while (y < size.height + cell) {

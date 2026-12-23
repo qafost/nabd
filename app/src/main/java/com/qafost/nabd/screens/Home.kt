@@ -106,28 +106,38 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Column {
-                    Text("عداد الصلوات", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("صلّيت النهاردة", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "$prayed من ${prayers.size.coerceAtLeast(5)}".arabicDigits(),
+                            "$prayed".arabicDigits(),
                             color = c.text,
                             fontFamily = Kufi,
-                            fontSize = 27.sp,
+                            fontSize = 32.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
-                            if (prayed == 0) "لسه" else "صلّيت",
+                            "من ${prayers.size.coerceAtLeast(5)}".arabicDigits(),
                             color = c.dim,
                             fontFamily = Kufi,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            fontSize = 15.sp,
                         )
                     }
                 }
-
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("باقي", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${(prayers.size.coerceAtLeast(5) - prayed).coerceAtLeast(0)} صلوات".arabicDigits(),
+                        color = Pink,
+                        fontFamily = Kufi,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -168,7 +178,7 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(22.dp))
                     .background(c.card.copy(alpha = 0.72f))
                     .border(1.dp, Pink.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Column {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -204,13 +214,13 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Mono("$done من ${ring.tasks.size}".arabicDigits(), c.dim, 11)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             ring.tasks.forEach { task ->
                 TaskRow(task = task) {
                     when (task.key) {
@@ -253,7 +263,7 @@ private fun TaskRow(task: RingTask, onClick: () -> Unit) {
             .background(c.card.copy(alpha = 0.62f))
             .border(1.dp, if (finished) Pink.copy(alpha = 0.35f) else c.line.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
