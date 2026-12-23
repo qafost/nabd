@@ -59,6 +59,34 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
     var reciterOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var updateStatus by remember { mutableStateOf("") }
+    var backupStatus by remember { mutableStateOf("") }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(com.qafost.nabd.data.Backup.exportJson(context).toByteArray())
+                } ?: error("no stream")
+            }
+            backupStatus = if (result.isSuccess) "اتحفظت النسخة" else "مقدرتش أكتب الملف"
+        }
+    }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("no stream")
+                com.qafost.nabd.data.Backup.importJson(context, text)
+            }
+            backupStatus = result.fold(
+                onSuccess = { "اترجّعت $it قيمة — اقفل التطبيق وافتحه" },
+                onFailure = { "الملف مش صالح" },
+            )
+        }
+    }
     var updateBusy by remember { mutableStateOf(false) }
 
     fun runUpdate() {
@@ -173,6 +201,28 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                     color = c.dim,
                     fontFamily = Kufi,
                     fontSize = 12.sp,
+                )
+            }
+
+            GroupLabel("النسخة الاحتياطية")
+            Text(
+                "بيتحفظ ملف فيه عدادات الأذكار والسبحة والورد وكل الإعدادات. تقدر ترجّعه على أي موبايل.",
+                color = c.dim,
+                fontFamily = Kufi,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BackupButton("صدّر نسخة") { exportLauncher.launch("nabd-backup.json") }
+                BackupButton("استورد نسخة") { importLauncher.launch(arrayOf("application/json")) }
+            }
+            if (backupStatus.isNotEmpty()) {
+                Text(
+                    backupStatus,
+                    color = Pink,
+                    fontFamily = Kufi,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
@@ -327,5 +377,18 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
             }
         }
         Divider()
+    }
+}
+
+@Composable
+private fun BackupButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, Pink, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Text(text, color = Pink, fontFamily = Kufi, fontSize = 13.sp)
     }
 }

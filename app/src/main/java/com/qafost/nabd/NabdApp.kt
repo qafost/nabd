@@ -74,6 +74,23 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.core.LinearEasing
+import kotlin.math.PI
+import kotlin.math.pow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 
 sealed class Route {
     data object Tabs : Route()
@@ -123,22 +140,46 @@ fun NabdRoot(context: Context) {
         Startup.mark("prayer times loaded")
     }
 
+    var covered by remember { mutableStateOf(false) }
+    val homeEnter = remember { Animatable(0f) }
+    LaunchedEffect(covered) {
+        if (covered) homeEnter.animateTo(1f, tween(durationMillis = 300, easing = FastOutSlowInEasing))
+    }
+
     NabdTheme(dark = dark) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Crossfade(targetState = state != null && splashDone, label = "root") { ready ->
+            Box(Modifier.fillMaxSize()) {
+                // The splash draws underneath; the app fades and scales in on top of it while the
+                // covering circle finishes, so the home screen is already there when it lands.
+                if (!splashDone) {
+                    SplashView(
+                        dark = dark,
+                        accent = if (dark) accent.dark else accent.light,
+                        onCovered = { covered = true },
+                        onDone = {
+                            splashDone = true
+                            Startup.mark("splash done")
+                        },
+                    )
+                }
                 val s = state
-                if (ready && s != null) {
+                if (s != null) {
                     var voiceAsked by remember { mutableStateOf(s.prefs.voiceAsked) }
-                    Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val e = homeEnter.value
+                                val sc = 0.92f + 0.08f * easeOutCubic(e)
+                                scaleX = sc
+                                scaleY = sc
+                                alpha = (e / 0.62f).pow(0.8f).coerceIn(0f, 1f)
+                            },
+                    ) {
                         AppContent(s, onThemeMode = { themeMode = it })
                         if (!voiceAsked) {
                             VoiceAskScreen(s.prefs) { voiceAsked = true }
                         }
-                    }
-                } else {
-                    SplashView(dark, if (dark) accent.dark else accent.light) {
-                        splashDone = true
-                        Startup.mark("splash done")
                     }
                 }
             }
@@ -146,24 +187,197 @@ fun NabdRoot(context: Context) {
     }
 }
 
+// ---------- splash (direction 3: wave -> pearl -> ring -> cover -> home) ----------
+// Numbers come from the design spec v3 for a 1080x2340 screen; everything scales by width/1080.
+
+private fun f(x: Float) = x.coerceIn(0f, 1f)
+private fun easeOutCubic(x: Float): Float { val v = f(x); return 1f - (1f - v) * (1f - v) * (1f - v) }
+private fun easeInCubic(x: Float): Float { val v = f(x); return v * v * v }
+private fun easeInOutCubic(x: Float): Float {
+    val v = f(x)
+    return if (v < 0.5f) 4f * v * v * v else 1f - (-2f * v + 2f) * (-2f * v + 2f) * (-2f * v + 2f) / 2f
+}
+private fun backOut(x: Float, c: Float = 1.05f): Float {
+    val v = f(x) - 1f
+    return 1f + (c + 1f) * v * v * v + c * v * v
+}
+private fun smoothstep(x: Float): Float { val v = f(x); return v * v * (3f - 2f * v) }
+
+private const val SPLASH_MS = 1667f
+
 @Composable
-private fun SplashView(dark: Boolean, accent: Color, onDone: () -> Unit) {
+internal fun SplashView(
+    dark: Boolean,
+    accent: Color,
+    previewTimeMs: Int? = null,
+    onCovered: () -> Unit = {},
+    onDone: () -> Unit,
+) {
+    val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(1020)
-        Startup.mark("splash done")
-        onDone()
+        if (previewTimeMs == null) {
+            clock.animateTo(SPLASH_MS, tween(durationMillis = SPLASH_MS.toInt(), easing = LinearEasing))
+            Startup.mark("splash done")
+            onDone()
+        }
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(if (dark) Color(0xFF08080A) else Color(0xFFFFFFFF)),
-    ) {
-        Image(
-            painter = painterResource(if (dark) R.drawable.splash_dark else R.drawable.splash_light),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+    LaunchedEffect(Unit) {
+        if (previewTimeMs == null) {
+            kotlinx.coroutines.delay(1250)
+            onCovered()
+        }
+    }
+    val t = (previewTimeMs?.toFloat() ?: clock.value) / 1000f
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    Canvas(Modifier.fillMaxSize()) {
+        val wPx = size.width
+        val hPx = size.height
+        val k = wPx / 1080f
+        val cx = wPx / 2f
+
+        val gradient = Brush.linearGradient(
+            colors = listOf(Color(0xFFFF5A8A), Color(0xFFFF2D78), Color(0xFFB03BF0)),
+            start = Offset(0f, 0f),
+            end = Offset(wPx, hPx),
         )
+        drawRect(gradient)
+
+        val rev = f(t / 0.34f)
+        val morph = f((t - 0.34f) / 0.12f)
+        val rise = easeInOutCubic(f((t - 0.46f) / 0.14f))
+        val cover = easeInCubic(f((t - 0.75f) / 0.50f))
+        val ringOpen = morph * (1f - cover)
+        val pearlReveal = backOut(f((t - 0.17f) / 0.25f))
+        val pearlAlpha = (pearlReveal * (1f - ringOpen)).coerceIn(0f, 1f)
+        val ringAlpha = (ringOpen * 1.15f).coerceAtMost(1f)
+        val nameAlpha = (easeOutCubic(f((t - 0.48f) / 0.27f)) * (1f - f((cover - 0.18f) / 0.22f))).coerceIn(0f, 1f)
+        val lineAlpha = (easeOutCubic(f((t - 0.55f) / 0.27f)) * (1f - f((cover - 0.18f) / 0.22f))).coerceIn(0f, 1f)
+        val waveAlpha = (0.95f * (1f - f((cover - 0.06f) / 0.12f))).coerceIn(0f, 1f)
+
+        val ringCx = cx
+        val ringCy = (1017f + (972f - 1017f) * rise) * k
+        val pearlCy = 1017f * k
+        val pearlR = 51.3f * k
+        val s27 = 2.7f * k
+
+        val wave = Path().apply {
+            fun pxx(v: Float) = cx + (v - 100f) * s27
+            fun pyy(v: Float) = 1060f * k + (v - 100f) * s27
+            moveTo(pxx(52f), pyy(118f))
+            cubicTo(pxx(74f), pyy(118f), pxx(80f), pyy(84f), pxx(100f), pyy(84f))
+            cubicTo(pxx(120f), pyy(84f), pxx(126f), pyy(130f), pxx(148f), pyy(130f))
+        }
+        if (waveAlpha > 0.01f) {
+            val measure = PathMeasure().apply { setPath(wave, false) }
+            val drawn = Path()
+            measure.getSegment(0f, measure.length * rev, drawn, true)
+            drawPath(drawn, Color.White, style = Stroke(15f * s27, cap = StrokeCap.Round, join = StrokeJoin.Round), alpha = waveAlpha)
+        }
+
+        if (pearlAlpha > 0.01f) {
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xF7FFFFFF), Color(0xE8FFFFFF)),
+                    startY = pearlCy - pearlR,
+                    endY = pearlCy + pearlR,
+                ),
+                radius = pearlR * (1f - 0.22f * ringOpen),
+                center = Offset(ringCx, pearlCy),
+                alpha = pearlAlpha,
+            )
+            drawCircle(
+                color = Color(0xFFFFFFFF),
+                radius = pearlR * (1f - 0.22f * ringOpen),
+                center = Offset(ringCx, pearlCy),
+                style = Stroke(2f * s27),
+                alpha = pearlAlpha,
+            )
+        }
+
+        if (ringAlpha > 0.01f) {
+            val ringRadius = (51f + 23f * ringOpen) * k
+            val ringWidth = (6f + 6f * ringOpen) * k
+            val angle = if (t > 0.40f) (t - 0.40f) / 0.42f * 4f * PI.toFloat() else 0f
+            val sweep = 270f + 90f * f(cover / 0.25f)
+            val startDeg = (angle * 180f / PI.toFloat()) - 27f
+            drawArc(
+                color = Color.White,
+                startAngle = startDeg,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(ringCx - ringRadius, ringCy - ringRadius),
+                size = Size(ringRadius * 2, ringRadius * 2),
+                style = Stroke(ringWidth, cap = StrokeCap.Round),
+                alpha = ringAlpha,
+            )
+        }
+
+        fun drawCentered(
+            text: String,
+            sizePx: Float,
+            baselineY: Float,
+            alpha: Float,
+            scaleValue: Float,
+            weight: FontWeight,
+            alphaFactor: Float,
+        ) {
+            if (alpha <= 0.01f) return
+            val style = TextStyle(
+                color = Color.White,
+                fontSize = with(density) { sizePx.toSp() },
+                fontFamily = Kufi,
+                fontWeight = weight,
+            )
+            val laid = measurer.measure(text, style)
+            val left = cx - laid.size.width / 2f
+            val top = baselineY - laid.firstBaseline
+            scale(scaleValue, scaleValue, pivot = Offset(cx, baselineY)) {
+                drawText(laid, topLeft = Offset(left, top), alpha = alpha * alphaFactor)
+            }
+        }
+        val nameScale = 0.96f + 0.04f * easeOutCubic(f((t - 0.48f) / 0.30f))
+        val lineScale = 0.96f + 0.04f * easeOutCubic(f((t - 0.55f) / 0.30f))
+        drawCentered("نبض", 78f * k, 1420f * k, nameAlpha, nameScale, FontWeight.Bold, 1f)
+        drawCentered("قرآنك في يومك", 32f * k, 1500f * k, lineAlpha, lineScale, FontWeight.Normal, 0.78f)
+
+        if (cover > 0f) {
+            val corners = listOf(0f to 0f, wPx to 0f, 0f to hPx, wPx to hPx)
+            val far = corners.maxOf { (x, y) -> kotlin.math.hypot(x - cx, y - ringCy) }
+            val rFinal = 1.05f * far
+            val rOut = 74f * k + (rFinal - 74f * k) * cover
+            val ss = smoothstep(f(cover / 0.38f))
+            val thick = 12f * k + (rOut - 12f * k) * ss
+            val rIn = (rOut - thick).coerceAtLeast(0f)
+            val mid = (rOut + rIn) / 2f
+            val width = (rOut - rIn).coerceAtLeast(0.1f)
+            val angle = if (t > 0.40f) (t - 0.40f) / 0.42f * 4f * PI.toFloat() else 0f
+            val sweep = 270f + 90f * f(cover / 0.25f)
+            val startDeg = (angle * 180f / PI.toFloat()) - 27f
+            drawArc(
+                brush = gradient,
+                startAngle = startDeg,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(cx - mid, ringCy - mid),
+                size = Size(mid * 2, mid * 2),
+                style = Stroke(width, cap = StrokeCap.Round),
+            )
+            val veil = ((1f - cover) * (1f - cover)).coerceIn(0f, 1f)
+            if (veil > 0.01f) {
+                drawArc(
+                    color = Color.White,
+                    startAngle = startDeg,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(cx - mid, ringCy - mid),
+                    size = Size(mid * 2, mid * 2),
+                    style = Stroke(width, cap = StrokeCap.Round),
+                    alpha = veil,
+                )
+            }
+        }
     }
 }
 
