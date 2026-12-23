@@ -18,8 +18,8 @@ android {
         applicationId = "com.qafost.nabd"
         minSdk = 24
         targetSdk = 34
-        versionCode = 191
-        versionName = "1.9"
+        versionCode = 192
+        versionName = "1.9.2"
     }
 
     signingConfigs {
