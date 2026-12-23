@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,9 @@ import androidx.compose.ui.window.Dialog
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.Chapter
 import com.qafost.nabd.data.Downloads
+import com.qafost.nabd.data.Reciter
+import com.qafost.nabd.data.durationLabel
+import com.qafost.nabd.data.formatClock
 import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.ui.Divider
@@ -136,6 +140,34 @@ fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: 
             }
         }
 
+        val dayList = listOf(67, 68, 69, 70)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("قائمة اليوم", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Mono(durationLabel(dayList.mapNotNull { state.quran.durationOf(it) }.takeIf { it.isNotEmpty() }?.sum()), c.dim, 10)
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            dayList.forEach { n ->
+                val ch = state.quran.chapter(n)
+                val playing = Playback.surah == n
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenReader(n) }.padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (playing) Pink else c.line))
+                    Spacer(Modifier.width(10.dp))
+                    Text(ch.name, color = c.text, fontSize = 14.sp, fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Normal)
+                    Spacer(Modifier.weight(1f))
+                    Mono(durationLabel(state.quran.durationOf(n)), c.dim, 10)
+                    Spacer(Modifier.width(10.dp))
+                    RoundIconButton(Icons.Rounded.PlayArrow, size = 30.dp, tint = if (playing) Pink else c.dim) {
+                        Playback.play(context, n, 0)
+                    }
+                }
+                Divider(Modifier.padding(start = 17.dp))
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -199,29 +231,50 @@ fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: 
     }
 
     if (pickReciter) {
-        Dialog(onDismissRequest = { pickReciter = false }) {
-            NabdCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(vertical = 10.dp)) {
-                    Text(
-                        "القرّاء",
-                        color = NabdTheme.colors.dim,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
-                    Reciters.all.forEach { r ->
-                        Text(
-                            text = r.name,
-                            color = if (r.id == Playback.reciter.id) Pink else NabdTheme.colors.text,
-                            fontSize = 15.sp,
+        ReciterPicker(
+            current = Playback.reciter,
+            onPick = { r ->
+                state.prefs.reciterId = r.id
+                Playback.setReciter(context, r)
+                pickReciter = false
+            },
+            onDismiss = { pickReciter = false },
+        )
+    }
+}
+
+@Composable
+fun ReciterPicker(current: Reciter, onPick: (Reciter) -> Unit, onDismiss: () -> Unit) {
+    val c = NabdTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        NabdCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 10.dp)) {
+                Text(
+                    "القرّاء · تلاوة مرتّلة",
+                    color = c.dim,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+                LazyColumn(Modifier.heightIn(max = 430.dp)) {
+                    items(Reciters.all, key = { it.id }) { r ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    state.prefs.reciterId = r.id
-                                    Playback.setReciter(context, r)
-                                    pickReciter = false
-                                }
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                        )
+                                .clickable { onPick(r) }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                r.name,
+                                color = if (r.id == current.id) Pink else c.text,
+                                fontSize = 15.sp,
+                                fontWeight = if (r.id == current.id) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (r.id == current.id) {
+                                Mono("✓", Pink, 12)
+                            }
+                        }
                     }
                 }
             }

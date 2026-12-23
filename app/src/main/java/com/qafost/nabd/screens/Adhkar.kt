@@ -275,6 +275,7 @@ fun TasbihScreen(state: AppState, onBack: () -> Unit) {
             Ring(fraction = count.toFloat() / target, size = 280.dp, stroke = 12.dp, onClick = {
                 count += 1
                 state.prefs.tasbihCount = count
+                state.prefs.tasbihToday = state.prefs.tasbihToday + 1
                 buzz(context, state.prefs.vibration)
                 if (count >= target) {
                     state.prefs.tasbihTotal = state.prefs.tasbihTotal + target

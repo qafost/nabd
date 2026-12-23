@@ -19,14 +19,41 @@ data class Dhikr(val text: String, val repeat: Int)
 data class Reciter(val id: String, val name: String, val dir: String, val bitrate: Int)
 
 object Reciters {
+    /** Murattal recordings only — no mujawwad, no teaching editions, one file per ayah. */
     val all = listOf(
+        Reciter("dosari", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", 128),
+        Reciter("akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps", 32),
         Reciter("maher", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", 128),
+        Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", 192),
+        Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", 128),
+        Reciter("shatri", "أبو بكر الشاطري", "Abu_Bakr_Ash-Shaatree_128kbps", 128),
         Reciter("alafasy", "مشاري العفاسي", "Alafasy_128kbps", 128),
         Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", 128),
-        Reciter("basit", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", 192),
         Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", 128),
-        Reciter("sudais", "عبد الرحمن السديس", "Sudais_128kbps", 128),
-        Reciter("shatri", "أبو بكر الشاطري", "Shatri_128kbps", 128),
+        Reciter("basit", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", 192),
+        Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", 128),
+        Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", 128),
+        Reciter("bukhatir", "صلاح بوخاطر", "Salaah_AbdulRahman_Bukhatir_128kbps", 128),
+        Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", 128),
+        Reciter("salamah", "ياسر سلامة", "Yaser_Salamah_128kbps", 128),
+        Reciter("basfar", "عبد الله بصفر", "Abdullah_Basfar_192kbps", 192),
+        Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", 128),
+        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_ibn_ali_al_ajamy_128kbps", 128),
+        Reciter("sahl", "سهل ياسين", "Sahl_Yassin_128kbps", 128),
+        Reciter("abdulkareem", "محمد عبد الكريم", "Muhammad_AbdulKareem_128kbps", 128),
+        Reciter("qasim", "محسن القاسم", "Muhsin_Al_Qasim_192kbps", 192),
+        Reciter("suesy", "علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps", 128),
+        Reciter("juhaynee", "عبد الله عواد الجهني", "Abdullaah_3awwaad_Al-Juhaynee_128kbps", 128),
+        Reciter("budair", "صلاح البدير", "Salah_Al_Budair_128kbps", 128),
+        Reciter("alaqimy", "أكرم العلاقمي", "Akram_AlAlaqimy_128kbps", 128),
+        Reciter("sowaid", "أيمن سويد", "Ayman_Sowaid_64kbps", 64),
+        Reciter("abbad", "فارس عباد", "Fares_Abbad_64kbps", 64),
+        Reciter("rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", 192),
+        Reciter("tablawi", "محمد الطبلاوي", "Mohammad_al_Tablaway_128kbps", 128),
+        Reciter("neana", "أحمد نعينع", "Ahmed_Neana_128kbps", 128),
+        Reciter("alili", "عزيز عليلي", "aziz_alili_128kbps", 128),
+        Reciter("tunaiji", "خليفة الطنيجي", "khalefa_al_tunaiji_64kbps", 64),
+        Reciter("jaber", "علي جابر", "Ali_Jaber_64kbps", 64),
     )
 
     fun byId(id: String?): Reciter = all.firstOrNull { it.id == id } ?: all.first()
@@ -258,10 +285,68 @@ class Prefs(context: Context) {
         favorites = set.joinToString(",")
     }
 
+    var todayDay: String
+        get() = sp.getString("today_day", "") ?: ""
+        set(v) { sp.edit().putString("today_day", v).apply() }
+
+    var quranPagesToday: Int
+        get() = sp.getInt("quran_pages_today", 0)
+        set(v) { sp.edit().putInt("quran_pages_today", v).apply() }
+
+    var tasbihToday: Int
+        get() = sp.getInt("tasbih_today", 0)
+        set(v) { sp.edit().putInt("tasbih_today", v).apply() }
+
+    var duaToday: Boolean
+        get() = sp.getBoolean("dua_today", false)
+        set(v) { sp.edit().putBoolean("dua_today", v).apply() }
+
+    var wirdDays: Int
+        get() = sp.getInt("wird_days", 30)
+        set(v) { sp.edit().putInt("wird_days", v).apply() }
+
+    var streak: Int
+        get() = sp.getInt("streak", 0)
+        set(v) { sp.edit().putInt("streak", v).apply() }
+
+    var bestStreak: Int
+        get() = sp.getInt("best_streak", 0)
+        set(v) { sp.edit().putInt("best_streak", v).apply() }
+
+    var lastComplete: String
+        get() = sp.getString("last_complete", "") ?: ""
+        set(v) { sp.edit().putString("last_complete", v).apply() }
+
+    private fun dayOffset(days: Int): String {
+        val c = java.util.Calendar.getInstance()
+        c.add(java.util.Calendar.DAY_OF_YEAR, days)
+        return "%04d-%02d-%02d".format(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
+    }
+
+    /** Rolls the daily counters over when a new day starts, and breaks the streak after a missed day. */
+    fun rollDay(day: String) {
+        if (todayDay == day) return
+        todayDay = day
+        quranPagesToday = 0
+        tasbihToday = 0
+        duaToday = false
+        if (lastComplete.isNotEmpty() && lastComplete != day && lastComplete != dayOffset(-1)) streak = 0
+    }
+
+    fun completeDay(day: String) {
+        if (lastComplete == day) return
+        streak = if (lastComplete == dayOffset(-1)) streak + 1 else 1
+        if (streak > bestStreak) bestStreak = streak
+        lastComplete = day
+    }
+
     var tasbihTotal: Int
         get() = sp.getInt("tasbih_total", 0)
         set(v) { sp.edit().putInt("tasbih_total", v).apply() }
 }
+
+fun durationLabel(seconds: Int?): String =
+    if (seconds == null || seconds <= 0) "—" else formatClock(seconds)
 
 fun formatClock(seconds: Int): String {
     val s = abs(seconds)

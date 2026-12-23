@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Menu
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.Downloads
+import com.qafost.nabd.data.durationLabel
 import com.qafost.nabd.data.formatClock
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.ui.Mono
@@ -89,7 +91,11 @@ fun ReaderScreen(state: AppState, surah: Int, onBack: () -> Unit) {
             subtitle = Playback.reciter.name,
             onBack = onBack,
             actions = {
-                RoundIconButton(Icons.Rounded.Menu, size = 38.dp, tint = c.dim) {}
+                RoundIconButton(Icons.Rounded.CheckCircle, size = 38.dp, tint = c.dim) {
+                    val next = state.quran.chapters.firstOrNull { it.n == surah + 1 }
+                    val pages = if (next != null) (next.page - chapter.page).coerceAtLeast(1) else 1
+                    state.prefs.quranPagesToday = state.prefs.quranPagesToday + pages
+                }
                 RoundIconButton(Icons.Rounded.Download, size = 38.dp, tint = c.dim) {
                     Downloads.start(context, scope, Playback.reciter, surah, verses.size)
                 }
@@ -100,7 +106,7 @@ fun ReaderScreen(state: AppState, surah: Int, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Mono(formatClock(elapsed), c.text, 11)
                 Spacer(Modifier.weight(1f))
-                Mono(formatClock(total), c.dim, 11)
+                Mono(durationLabel(total), c.dim, 11)
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(2.dp).background(c.line)) {

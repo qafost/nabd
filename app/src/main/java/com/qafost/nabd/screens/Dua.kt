@@ -92,6 +92,7 @@ fun DuaScreen(state: AppState, onBack: () -> Unit) {
                                 .clickable {
                                     page = (page + 1).coerceAtMost(604)
                                     state.prefs.khatmaPage = page
+                                    state.prefs.quranPagesToday = state.prefs.quranPagesToday + 1
                                 }
                                 .padding(horizontal = 18.dp, vertical = 8.dp),
                         ) {
@@ -121,6 +122,26 @@ fun DuaScreen(state: AppState, onBack: () -> Unit) {
                     Mono("الملك · 3 من 10 آيات", c.dim, 10)
                 }
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = c.dim, modifier = Modifier.size(18.dp))
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(c.card)
+                    .border(1.dp, if (state.prefs.duaToday) Pink else c.line, RoundedCornerShape(18.dp))
+                    .clickable { state.prefs.duaToday = !state.prefs.duaToday }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (state.prefs.duaToday) "تم — دعوت اليوم" else "تم — دعوت النهاردة",
+                    color = if (state.prefs.duaToday) Pink else c.text,
+                    fontSize = 14.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                Mono(if (state.prefs.duaToday) "✓" else "○", if (state.prefs.duaToday) Pink else c.dim, 12)
             }
 
             Spacer(Modifier.height(20.dp))

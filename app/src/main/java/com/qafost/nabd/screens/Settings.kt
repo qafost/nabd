@@ -62,27 +62,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 .padding(horizontal = 20.dp),
         ) {
             GroupLabel("الاستماع")
-            NavRow("القارئ", Playback.reciter.name) { reciterOpen = !reciterOpen }
-            if (reciterOpen) {
-                Reciters.all.forEach { r ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            state.prefs.reciterId = r.id
-                            Playback.setReciter(context, r)
-                            reciterOpen = false
-                        }.padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            r.name,
-                            color = if (r.id == Playback.reciter.id) Pink else c.dim,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(start = 16.dp),
-                        )
-                    }
-                }
-                Divider()
-            }
+            NavRow("القارئ", Playback.reciter.name) { reciterOpen = true }
             NavRow("جودة التحميل", state.prefs.quality) { qualityOpen = !qualityOpen }
             if (qualityOpen) {
                 listOf("عالية", "متوسطة", "منخفضة").forEach { q ->
@@ -119,9 +99,21 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 Divider()
             }
             SwitchRow("المظهر الداكن", state.dark) { state.dark = it; state.prefs.dark = it }
-            NavRow("عن التطبيق", "الإصدار 1.1") {}
+            NavRow("عن التطبيق", "الإصدار 1.2") {}
             Spacer(Modifier.height(30.dp))
         }
+    }
+
+    if (reciterOpen) {
+        ReciterPicker(
+            current = Playback.reciter,
+            onPick = { r ->
+                state.prefs.reciterId = r.id
+                Playback.setReciter(context, r)
+                reciterOpen = false
+            },
+            onDismiss = { reciterOpen = false },
+        )
     }
 }
 
