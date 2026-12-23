@@ -253,28 +253,28 @@ class Prefs(context: Context) {
 
     var reciterId: String
         get() = sp.getString("reciter", "maher") ?: "maher"
-        set(v) { sp.edit().putString("reciter", v).apply(); saved() }
+        set(v) { sp.edit().putString("reciter", v).commit(); saved() }
 
     var tasbihCount: Int
         get() = sp.getInt("tasbih_count", 0)
-        set(v) { sp.edit().putInt("tasbih_count", v).apply(); saved() }
+        set(v) { sp.edit().putInt("tasbih_count", v).commit(); saved() }
 
     var tasbihTarget: Int
         get() = sp.getInt("tasbih_target", 33)
-        set(v) { sp.edit().putInt("tasbih_target", v).apply(); saved() }
+        set(v) { sp.edit().putInt("tasbih_target", v).commit(); saved() }
 
     var khatmaPage: Int
         get() = sp.getInt("khatma", 4)
-        set(v) { sp.edit().putInt("khatma", v.coerceIn(0, 604)).apply(); saved() }
+        set(v) { sp.edit().putInt("khatma", v.coerceIn(0, 604)).commit(); saved() }
 
     var accent: String
         get() = sp.getString("accent", "pink") ?: "pink"
-        set(v) { sp.edit().putString("accent", v).apply(); saved() }
+        set(v) { sp.edit().putString("accent", v).commit(); saved() }
 
     /** "dark", "light" or "auto". */
     var themeMode: String
         get() = sp.getString("theme_mode", "dark") ?: "dark"
-        set(v) { sp.edit().putString("theme_mode", v).apply(); saved() }
+        set(v) { sp.edit().putString("theme_mode", v).commit(); saved() }
 
     var dark: Boolean
         get() = themeMode == "dark"
@@ -282,27 +282,27 @@ class Prefs(context: Context) {
 
     var vibration: Boolean
         get() = sp.getBoolean("vibration", false)
-        set(v) { sp.edit().putBoolean("vibration", v).apply(); saved() }
+        set(v) { sp.edit().putBoolean("vibration", v).commit(); saved() }
 
     var adhanEnabled: Boolean
         get() = sp.getBoolean("adhan", true)
-        set(v) { sp.edit().putBoolean("adhan", v).apply(); saved() }
+        set(v) { sp.edit().putBoolean("adhan", v).commit(); saved() }
 
     var adhkarNotify: Boolean
         get() = sp.getBoolean("adhkar_notify", true)
-        set(v) { sp.edit().putBoolean("adhkar_notify", v).apply(); saved() }
+        set(v) { sp.edit().putBoolean("adhkar_notify", v).commit(); saved() }
 
     var wifiOnly: Boolean
         get() = sp.getBoolean("wifi_only", true)
-        set(v) { sp.edit().putBoolean("wifi_only", v).apply(); saved() }
+        set(v) { sp.edit().putBoolean("wifi_only", v).commit(); saved() }
 
     var quality: String
         get() = sp.getString("quality", "عالية") ?: "عالية"
-        set(v) { sp.edit().putString("quality", v).apply(); saved() }
+        set(v) { sp.edit().putString("quality", v).commit(); saved() }
 
     var adhanFor: String
         get() = sp.getString("adhan_for", "fajr,dhuhr,asr,maghrib,isha") ?: ""
-        set(v) { sp.edit().putString("adhan_for", v).apply(); saved() }
+        set(v) { sp.edit().putString("adhan_for", v).commit(); saved() }
 
     fun adhanOn(key: String): Boolean = adhanFor.split(",").contains(key)
     fun setAdhan(key: String, on: Boolean) {
@@ -313,7 +313,7 @@ class Prefs(context: Context) {
 
     var adhkarDay: String
         get() = sp.getString("adhkar_day", "") ?: ""
-        set(v) { sp.edit().putString("adhkar_day", v).apply(); saved() }
+        set(v) { sp.edit().putString("adhkar_day", v).commit(); saved() }
 
     fun adhkarCounts(day: String, period: String): IntArray {
         val raw = if (adhkarDay == "$day:$period") sp.getString("adhkar_counts", "") ?: "" else ""
@@ -322,12 +322,12 @@ class Prefs(context: Context) {
     }
 
     fun saveAdhkarCounts(day: String, period: String, counts: IntArray) {
-        sp.edit().putString("adhkar_day", "$day:$period").putString("adhkar_counts", counts.joinToString(",")).apply()
+        sp.edit().putString("adhkar_day", "$day:$period").putString("adhkar_counts", counts.joinToString(",")).commit()
     }
 
     var favorites: String
         get() = sp.getString("favorites", "") ?: ""
-        set(v) { sp.edit().putString("favorites", v).apply(); saved() }
+        set(v) { sp.edit().putString("favorites", v).commit(); saved() }
 
     fun isFavorite(n: Int): Boolean = favorites.split(",").contains(n.toString())
 
@@ -339,35 +339,35 @@ class Prefs(context: Context) {
 
     var todayDay: String
         get() = sp.getString("today_day", "") ?: ""
-        set(v) { sp.edit().putString("today_day", v).apply(); saved() }
+        set(v) { sp.edit().putString("today_day", v).commit(); saved() }
 
     var quranPagesToday: Int
         get() = sp.getInt("quran_pages_today", 0)
-        set(v) { sp.edit().putInt("quran_pages_today", v).apply(); saved() }
+        set(v) { sp.edit().putInt("quran_pages_today", v).commit(); saved() }
 
     var tasbihToday: Int
         get() = sp.getInt("tasbih_today", 0)
-        set(v) { sp.edit().putInt("tasbih_today", v).apply(); saved() }
+        set(v) { sp.edit().putInt("tasbih_today", v).commit(); saved() }
 
     var duaToday: Boolean
         get() = sp.getBoolean("dua_today", false)
-        set(v) { sp.edit().putBoolean("dua_today", v).apply(); saved() }
+        set(v) { sp.edit().putBoolean("dua_today", v).commit(); saved() }
 
     var wirdDays: Int
         get() = sp.getInt("wird_days", 30)
-        set(v) { sp.edit().putInt("wird_days", v).apply(); saved() }
+        set(v) { sp.edit().putInt("wird_days", v).commit(); saved() }
 
     var streak: Int
         get() = sp.getInt("streak", 0)
-        set(v) { sp.edit().putInt("streak", v).apply(); saved() }
+        set(v) { sp.edit().putInt("streak", v).commit(); saved() }
 
     var bestStreak: Int
         get() = sp.getInt("best_streak", 0)
-        set(v) { sp.edit().putInt("best_streak", v).apply(); saved() }
+        set(v) { sp.edit().putInt("best_streak", v).commit(); saved() }
 
     var lastComplete: String
         get() = sp.getString("last_complete", "") ?: ""
-        set(v) { sp.edit().putString("last_complete", v).apply(); saved() }
+        set(v) { sp.edit().putString("last_complete", v).commit(); saved() }
 
     private fun dayOffset(days: Int): String = DayMath.offset(todayStamp(), days)
 
@@ -390,7 +390,7 @@ class Prefs(context: Context) {
 
     var tasbihTotal: Int
         get() = sp.getInt("tasbih_total", 0)
-        set(v) { sp.edit().putInt("tasbih_total", v).apply(); saved() }
+        set(v) { sp.edit().putInt("tasbih_total", v).commit(); saved() }
 }
 
 fun durationLabel(seconds: Int?): String =
