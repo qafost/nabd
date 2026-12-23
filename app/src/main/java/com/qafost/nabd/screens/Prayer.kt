@@ -235,6 +235,7 @@ private fun hasLocation(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+@android.annotation.SuppressLint("MissingPermission")
 private fun lastLocation(context: Context): Pair<Double, Double>? {
     if (!hasLocation(context)) return null
     val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null

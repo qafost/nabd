@@ -1,5 +1,6 @@
 package com.qafost.nabd.player
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -30,6 +31,7 @@ object Playback {
         private set
     private var ready = false
 
+    @SuppressLint("StaticFieldLeak") // QuranData holds the application context only, never an Activity
     var quran: QuranData? = null
 
     var surah by mutableStateOf<Int?>(null)
