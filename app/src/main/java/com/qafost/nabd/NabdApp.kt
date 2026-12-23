@@ -141,6 +141,11 @@ fun NabdRoot(context: Context) {
     }
 
     var covered by remember { mutableStateOf(false) }
+    // HARD_CAP: the splash never keeps the user waiting longer than this, whatever is still loading.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(2500)
+        covered = true
+    }
     val homeEnter = remember { Animatable(0f) }
     LaunchedEffect(covered) {
         if (covered) homeEnter.animateTo(1f, tween(durationMillis = 300, easing = FastOutSlowInEasing))
@@ -216,6 +221,7 @@ internal fun SplashView(
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (previewTimeMs == null) {
+            withFrameNanos { }
             clock.animateTo(SPLASH_MS, tween(durationMillis = SPLASH_MS.toInt(), easing = LinearEasing))
             Startup.mark("splash done")
             onDone()
