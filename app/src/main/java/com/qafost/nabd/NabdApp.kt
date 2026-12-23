@@ -115,7 +115,7 @@ class AppState(context: Context) {
 }
 
 @Composable
-fun NabdRoot(context: Context) {
+fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}) {
     val prefs = remember { Prefs(context) }
     val systemDark = isSystemInDarkTheme()
     var themeMode by remember { mutableStateOf(prefs.themeMode) }
@@ -126,6 +126,7 @@ fun NabdRoot(context: Context) {
     }
     val accent = accentById(prefs.accent)
     SideEffect { setAccent(accent, dark) }
+    SideEffect { onTheme(dark) }
 
     var state by remember { mutableStateOf<AppState?>(null) }
     var splashDone by remember { mutableStateOf(false) }
