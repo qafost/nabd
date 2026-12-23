@@ -64,14 +64,15 @@ class HomeShotTest {
         val state = AppState(activity.applicationContext)
         state.prayer = com.qafost.nabd.data.PrayerDay(
             times = listOf(
-                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:14", true),
-                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:33", false),
-                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:52", true),
-                com.qafost.nabd.data.PrayerTime("asr", "العصر", "21:10", true),
-                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "22:20", true),
-                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "23:30", true),
+                // the real aladhan answer for Cairo on 23-12-2026 (method 5), not invented numbers
+                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:15", true),
+                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:48", false),
+                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:54", true),
+                com.qafost.nabd.data.PrayerTime("asr", "العصر", "14:42", true),
+                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "17:00", true),
+                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "18:24", true),
             ),
-            hijri = "٣ رجب ١٤٤٨",
+            hijri = "١٤ رجب ١٤٤٨",
             city = "Cairo",
             lat = 30.0444,
             lon = 31.2357,
@@ -101,14 +102,15 @@ class HomeShotTest {
         // counter and the next prayer the way the phone will.
         state.prayer = com.qafost.nabd.data.PrayerDay(
             times = listOf(
-                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:14", true),
-                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:33", false),
-                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:52", true),
-                com.qafost.nabd.data.PrayerTime("asr", "العصر", "21:10", true),
-                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "22:20", true),
-                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "23:30", true),
+                // the real aladhan answer for Cairo on 23-12-2026 (method 5), not invented numbers
+                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:15", true),
+                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:48", false),
+                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:54", true),
+                com.qafost.nabd.data.PrayerTime("asr", "العصر", "14:42", true),
+                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "17:00", true),
+                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "18:24", true),
             ),
-            hijri = "٣ رجب ١٤٤٨",
+            hijri = "١٤ رجب ١٤٤٨",
             city = "Cairo",
             lat = 30.0444,
             lon = 31.2357,
