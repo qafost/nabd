@@ -19,9 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,177 +40,163 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.qafost.nabd.AppState
 import com.qafost.nabd.Route
+import com.qafost.nabd.data.RingTask
 import com.qafost.nabd.data.computeRing
-import com.qafost.nabd.data.durationLabel
-import com.qafost.nabd.data.formatClock
 import com.qafost.nabd.data.todayStamp
-import com.qafost.nabd.player.Playback
+import com.qafost.nabd.ui.Kufi
 import com.qafost.nabd.ui.Mono
 import com.qafost.nabd.ui.NabdCard
 import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.Pink
-import com.qafost.nabd.ui.RoundIconButton
-import com.qafost.nabd.ui.WaveMark
+import com.qafost.nabd.ui.dotGrid
 
+/**
+ * «يومك» — the home of the «الروح» design: the day's five tasks as one list, the ring that fills
+ * as they close, and the next prayer underneath. Numbers are the reference screens'.
+ */
 @Composable
 fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route) -> Unit) {
     val c = NabdTheme.colors
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val day = todayStamp()
     val ring = computeRing(state.prefs, day, state.adhkar, state.prayer)
-    val current = Playback.surah ?: 67
-    val chapter = state.quran.chapter(current)
-    val total = state.quran.durationOf(current) ?: 0
-    val elapsed = Playback.elapsedSeconds()
-    val progress = if (Playback.surah == null) 0f else Playback.progress()
+    val done = ring.tasks.count { it.fraction >= 0.999f }
+    val next = state.prayer?.next()
 
+    Box(Modifier.fillMaxSize().dotGrid(c.text)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            WaveMark(Modifier.size(26.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("نبض", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("نبض", color = c.dim, fontFamily = Kufi, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Box(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(c.card)
-                    .border(1.dp, if (ring.streak > 0) Pink else c.line, RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    text = "سلسلة ${ring.streak} يوم",
-                    color = if (ring.streak > 0) Pink else c.dim,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            RoundIconButton(Icons.Rounded.MoreHoriz, size = 38.dp, tint = c.dim) { menu = true }
-        }
-
-        Text(
-            text = "حلقة اليوم",
-            color = c.text,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-        )
-        Mono("أطول سلسلة ${ring.best} يوم", c.dim, 11)
-
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Ring(fraction = ring.percent, size = 250.dp, stroke = 14.dp, onClick = { }) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${(ring.percent * 100).toInt()}%", color = c.text, fontSize = 54.sp, fontWeight = FontWeight.Bold)
-                    Mono("من حلقة اليوم", c.dim, 11)
-                    Spacer(Modifier.height(4.dp))
-                    Mono("${ring.tasks.count { it.fraction >= 0.999f }} من ${ring.tasks.size} مهام", c.dim, 10)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        ring.tasks.forEach { task ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(22.dp).clip(CircleShape)
-                        .background(if (task.fraction >= 0.999f) Pink else Color.Transparent)
-                        .border(1.dp, if (task.fraction >= 0.999f) Pink else c.line, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (task.fraction >= 0.999f) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color(0xFF08080A), modifier = Modifier.size(12.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(task.title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Mono(task.detail, c.dim, 10)
-                }
-                Box(Modifier.width(64.dp).height(3.dp).background(c.line)) {
-                    Box(Modifier.fillMaxWidth(task.fraction.coerceIn(0f, 1f)).height(3.dp).background(Pink))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        NabdCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("مخطِّط الورد", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Mono("${state.prefs.wirdDays} يوم", Pink, 11)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "فاضل ${ring.pagesLeftToday} صفحة النهاردة · ${ring.pagesPerDay} صفحة في اليوم",
-                    color = c.dim,
-                    fontSize = 12.sp,
-                )
-                Mono("حوالي ${"%.1f".format(ring.pagesPerDay / 5f)} صفحة بعد كل صلاة", c.dim, 10)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30, 60, 90).forEach { d ->
-                        val selected = state.prefs.wirdDays == d
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .border(1.dp, if (selected) Pink else c.line, RoundedCornerShape(50))
-                                .clickable { state.prefs.wirdDays = d }
-                                .padding(horizontal = 16.dp, vertical = 7.dp),
-                        ) {
-                            Text("$d يوم", color = if (selected) Pink else c.dim, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(c.card)
-                .border(1.dp, c.line, RoundedCornerShape(20.dp))
-                .clickable { onOpenReader(current) }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier.size(46.dp).clip(CircleShape).background(Pink).clickable {
-                    if (Playback.surah == null) Playback.play(context, current) else Playback.toggle()
-                },
+                Modifier.size(34.dp).clip(CircleShape).border(1.dp, c.line, CircleShape)
+                    .clickable { onNavigate(Route.Settings) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (Playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = if (c.bg.luminanceIsDark()) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                     contentDescription = null,
-                    tint = Color(0xFF08080A),
-                    modifier = Modifier.size(24.dp),
+                    tint = c.dim,
+                    modifier = Modifier.size(17.dp),
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(chapter.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Mono("${Playback.reciter.name} · ${formatClock(elapsed)} / ${durationLabel(total)}", c.dim, 10)
+        }
+
+        Text(
+            "يومك",
+            color = c.text,
+            fontFamily = Kufi,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+        )
+        Text(
+            "5 مهام بسيطة، اخلّصها إمتى ما تحب.",
+            color = c.dim,
+            fontFamily = Kufi,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.card)
+                .border(1.dp, c.line, RoundedCornerShape(24.dp)).padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                    Text(
+                        if (done == 0) "ابدأ يومك" else "كلّمت $done من ${ring.tasks.size} النهاردة",
+                        color = c.text,
+                        fontFamily = Kufi,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Start,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (done == ring.tasks.size) "خلّصت كل حاجة النهاردة — ما شاء الله."
+                        else "فاضل ${ring.tasks.size - done} بس، ولسه في وقت.",
+                        color = c.dim,
+                        fontFamily = Kufi,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Start,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
+                        val stroke = 7.dp.toPx()
+                        drawArc(
+                            color = androidx.compose.ui.graphics.Color(0xFF2A2A31),
+                            startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        )
+                        drawArc(
+                            color = Pink,
+                            startAngle = -90f,
+                            sweepAngle = 360f * ring.percent.coerceIn(0f, 1f),
+                            useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                            topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$done/${ring.tasks.size}", color = c.text, fontFamily = Kufi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("النهاردة", color = c.dim, fontFamily = Kufi, fontSize = 9.sp)
+                    }
+                }
             }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Mono("$done من ${ring.tasks.size}", c.dim, 11)
+            Spacer(Modifier.weight(1f))
+            Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(2.dp).background(c.line)) {
-            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(Pink))
+        ring.tasks.forEach { task ->
+            TaskRow(task = task) {
+                when (task.key) {
+                    "quran" -> onOpenReader(state.prefs.khatmaPage.coerceIn(1, 604))
+                    "tasbih" -> onNavigate(Route.Tasbih)
+                    "listen" -> com.qafost.nabd.player.Playback.play(
+                        context,
+                        com.qafost.nabd.player.Playback.surah ?: 67,
+                    )
+                    else -> onNavigate(Route.Tabs)
+                }
+            }
         }
 
-        Spacer(Modifier.height(24.dp))
+        if (next != null) {
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("بعد ${clockLeft(next.second)}", color = Pink, fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("الأذان ${next.first.time}", color = c.dim, fontFamily = Mono, fontSize = 10.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("الصلاة الجاية: ${next.first.name}", color = c.text, fontFamily = Kufi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
     }
 
     if (menu) {
@@ -228,6 +213,52 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
     }
 }
 
+/** One task line: title and detail on the right, its action and its tick on the left. */
+@Composable
+private fun TaskRow(task: RingTask, onClick: () -> Unit) {
+    val c = NabdTheme.colors
+    val finished = task.fraction >= 0.999f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (finished) c.card.copy(alpha = 0.85f) else c.card)
+            .border(1.dp, if (finished) Pink.copy(alpha = 0.35f) else c.line, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(CircleShape)
+                .background(if (finished) Pink else Color.Transparent)
+                .border(1.dp, if (finished) Pink else c.line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (finished) {
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF08080A), modifier = Modifier.size(14.dp))
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (finished) "خلص" else "ابدأ",
+            color = if (finished) Pink else c.dim,
+            fontFamily = Kufi,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .border(1.dp, if (finished) Pink.copy(alpha = 0.4f) else c.line, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(task.title, color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Text(task.detail, color = c.dim, fontFamily = Kufi, fontSize = 10.sp, textAlign = TextAlign.End)
+        }
+    }
+}
+
 @Composable
 private fun MenuRow(text: String, onClick: () -> Unit) {
     val c = NabdTheme.colors
@@ -235,3 +266,7 @@ private fun MenuRow(text: String, onClick: () -> Unit) {
         Text(text, color = c.text, fontSize = 15.sp, textAlign = TextAlign.Start)
     }
 }
+
+private fun clockLeft(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+
+private fun Color.luminanceIsDark(): Boolean = (red * 0.299f + green * 0.587f + blue * 0.114f) < 0.5f

@@ -103,6 +103,8 @@ object Playback {
 
     fun play(context: Context, surahNumber: Int, startAyah: Int = 0, keepPlaying: Boolean = true) {
         init(context)
+        // «اسمع سورة» on the home ticks itself the moment a surah actually starts playing.
+        runCatching { com.qafost.nabd.data.Prefs(context).listenedDay = com.qafost.nabd.data.todayStamp() }
         val data = quran ?: return
         val chapter = data.chapter(surahNumber)
         val verses = data.versesOf(surahNumber)

@@ -8,7 +8,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.composed
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -67,6 +72,26 @@ val LightPalette = Palette(
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
+
+/**
+ * «الروح» foundation: the dotted backdrop of every screen. Pitch, dot size and dot alpha are
+ * measured from the reference screens (25dp pitch, 1.2dp dot, white at 5%).
+ */
+fun Modifier.dotGrid(color: Color = Color.White): Modifier = composed {
+    drawBehind {
+        val pitch = 25.dp.toPx()
+        val radius = 1.2.dp.toPx()
+        var y = pitch / 2f
+        while (y < size.height) {
+            var x = pitch / 2f
+            while (x < size.width) {
+                drawCircle(color = color.copy(alpha = 0.05f), radius = radius, center = Offset(x, y))
+                x += pitch
+            }
+            y += pitch
+        }
+    }
+}
 
 object NabdTheme {
     val colors: Palette

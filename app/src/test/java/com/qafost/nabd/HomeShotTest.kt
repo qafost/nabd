@@ -1,0 +1,58 @@
+package com.qafost.nabd
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.qafost.nabd.screens.HomeScreen
+import com.qafost.nabd.ui.NabdTheme
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Renders the home on the JVM so the «الروح» layout can be looked at without a device. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w360dp-h780dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomeShotTest {
+
+    @Test
+    fun homeDark() = shot("shot-home-dark.png", dark = true)
+
+    @Test
+    fun homeLight() = shot("shot-home-light.png", dark = false)
+
+    private fun shot(name: String, dark: Boolean) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = AppState(activity.applicationContext)
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = dark) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        HomeScreen(state, onOpenReader = {}, onNavigate = {})
+                    }
+                }
+            }
+        }
+        activity.setContentView(view)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, 1080, 2340)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val bitmap = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File(System.getProperty("java.io.tmpdir"), name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}

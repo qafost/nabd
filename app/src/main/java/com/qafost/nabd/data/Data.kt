@@ -354,6 +354,11 @@ class Prefs(context: Context) {
         adhanFor = set.joinToString(",")
     }
 
+    /** The day a surah was last started from the player, so «اسمع سورة» can tick itself. */
+    var listenedDay: String
+        get() = sp.getString("listened_day", "") ?: ""
+        set(v) { sp.edit().putString("listened_day", v).commit(); saved() }
+
     var adhkarDay: String
         get() = sp.getString("adhkar_day", "") ?: ""
         set(v) { sp.edit().putString("adhkar_day", v).commit(); saved() }

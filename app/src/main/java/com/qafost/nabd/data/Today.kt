@@ -38,8 +38,6 @@ fun computeRing(
         val parts = p.time.split(":")
         parts[0].toInt() * 60 + parts[1].toInt() <= nowMinutes
     }
-    val prayersFraction = if (prayers.isEmpty()) 0f else prayersDone.toFloat() / prayers.size
-
     fun adhkarPart(period: String): Float {
         if (items.isEmpty()) return 0f
         val counts = prefs.adhkarCounts(day, period)
@@ -50,24 +48,23 @@ fun computeRing(
 
     val morning = adhkarPart("morning")
     val evening = adhkarPart("evening")
-    val adhkarDone = (morning + evening) / 2f
-
     val pagesPerDay = DayMath.pagesPerDay(prefs.wirdDays)
     val pagesDone = prefs.quranPagesToday
     val quranFraction = (pagesDone.toFloat() / pagesPerDay).coerceIn(0f, 1f)
 
-    val tasbihFraction = (prefs.tasbihToday.toFloat() / 33f).coerceIn(0f, 1f)
-    val duaFraction = if (prefs.duaToday) 1f else 0f
+    val tasbihTarget = 100
+    val tasbihFraction = (prefs.tasbihToday.toFloat() / tasbihTarget).coerceIn(0f, 1f)
+    val listened = prefs.listenedDay == day
 
     val tasks = listOf(
-        RingTask("prayers", "الصلوات الخمس", "$prayersDone من ${prayers.size.coerceAtLeast(5)}", prayersFraction),
-        RingTask("quran", "ورد القرآن", "${minOf(pagesDone, pagesPerDay)} من $pagesPerDay صفحة", quranFraction),
-        RingTask("adhkar", "أذكار الصباح والمساء", "${(morning * 100).toInt()}% صباح · ${(evening * 100).toInt()}% مساء", adhkarDone),
-        RingTask("tasbih", "السبحة", "${prefs.tasbihToday} من 33", tasbihFraction),
-        RingTask("dua", "دعاء", if (prefs.duaToday) "تم" else "لم يتم بعد", duaFraction),
+        RingTask("adhkar_morning", "أذكار الصباح", "${items.size} ذكر · بيتقال بعد الفجر", morning),
+        RingTask("quran", "اقرأ ورد النهاردة", "${minOf(pagesDone, pagesPerDay)} من $pagesPerDay صفحة", quranFraction),
+        RingTask("listen", "اسمع سورة", if (listened) "اتسمعت النهاردة" else "شغّل من المكتبة", if (listened) 1f else 0f),
+        RingTask("adhkar_evening", "أذكار المساء", "${items.size} ذكر · بيتقال بعد العصر", evening),
+        RingTask("tasbih", "سبّح $tasbihTarget مرة", "السبحة", tasbihFraction),
     )
 
-    val percent = (prayersFraction + quranFraction + adhkarDone + tasbihFraction + duaFraction) / 5f
+    val percent = (morning + quranFraction + (if (listened) 1f else 0f) + evening + tasbihFraction) / 5f
     if (percent >= 0.999f) prefs.completeDay(day)
 
     return RingState(
