@@ -56,6 +56,8 @@ import com.qafost.nabd.screens.PrayerScreen
 import com.qafost.nabd.screens.QiblaScreen
 import com.qafost.nabd.screens.ReaderScreen
 import com.qafost.nabd.screens.SettingsScreen
+import com.qafost.nabd.screens.TourOverlay
+import com.qafost.nabd.screens.VoiceAskScreen
 import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
 import com.qafost.nabd.ui.Kufi
@@ -119,7 +121,16 @@ fun NabdRoot(context: Context) {
             Crossfade(targetState = state != null && splashDone, label = "root") { ready ->
                 val s = state
                 if (ready && s != null) {
-                    AppContent(s, onThemeMode = { themeMode = it })
+                    var voiceAsked by remember { mutableStateOf(s.prefs.voiceAsked) }
+                    var tourDone by remember { mutableStateOf(s.prefs.tourDone) }
+                    Box(Modifier.fillMaxSize()) {
+                        AppContent(s, onThemeMode = { themeMode = it })
+                        if (!voiceAsked) {
+                            VoiceAskScreen(s.prefs) { voiceAsked = true }
+                        } else if (!tourDone) {
+                            TourOverlay(s.prefs) { tourDone = true }
+                        }
+                    }
                 } else {
                     SplashView(dark, if (dark) accent.dark else accent.light) {
                         splashDone = true

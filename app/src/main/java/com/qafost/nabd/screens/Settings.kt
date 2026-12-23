@@ -44,9 +44,12 @@ import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.notify.AdhkarNotifications
 import com.qafost.nabd.updates.Updates
 import com.qafost.nabd.player.Playback
+import com.qafost.nabd.player.Voice
 import com.qafost.nabd.ui.Divider
 import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.Pink
+import com.qafost.nabd.ui.Kufi
+import com.qafost.nabd.ui.PillTab
 import com.qafost.nabd.ui.TopBar
 
 @Composable
@@ -125,6 +128,46 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                 AdhkarNotifications.schedule(context, it)
             }
             SwitchRow("اهتزاز السبحة", state.prefs.vibration) { state.prefs.vibration = it }
+
+            GroupLabel("صوت التطبيق")
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf("male" to "راجل", "female" to "ست", "off" to "مقفول").forEach { (id, label) ->
+                    PillTab(label, state.prefs.voiceGender == id) {
+                        state.prefs.voiceGender = id
+                        if (id == "off") Voice.stop() else Voice.play(context, Voice.sampleFile(id))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "اسمعني",
+                    color = Pink,
+                    fontFamily = Kufi,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .border(1.dp, Pink, RoundedCornerShape(50))
+                        .clickable {
+                            val g = if (state.prefs.voiceGender == "off") "female" else state.prefs.voiceGender
+                            Voice.play(context, Voice.sampleFile(g))
+                        }
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    if (state.prefs.voiceGender == "off") "الصوت مقفول — الجولة بتكمل بالنص بس"
+                    else "هيتكلم معاك في أول تشغيل وفي الجولة",
+                    color = c.dim,
+                    fontFamily = Kufi,
+                    fontSize = 12.sp,
+                )
+            }
 
             GroupLabel("لون التطبيق")
             val systemDark = androidx.compose.foundation.isSystemInDarkTheme()

@@ -290,6 +290,21 @@ class Prefs(context: Context) {
         get() = themeMode == "dark"
         set(v) { themeMode = if (v) "dark" else "light" }
 
+    /** "female", "male" or "off" — the voice the app talks with. */
+    var voiceGender: String
+        get() = sp.getString("voice_gender", "female") ?: "female"
+        set(v) { sp.edit().putString("voice_gender", v).commit(); saved() }
+
+    /** True once the user answered (or skipped) the first-run voice question. */
+    var voiceAsked: Boolean
+        get() = sp.getBoolean("voice_asked", false)
+        set(v) { sp.edit().putBoolean("voice_asked", v).commit(); saved() }
+
+    /** True once the spoken tour has been seen. */
+    var tourDone: Boolean
+        get() = sp.getBoolean("tour_done", false)
+        set(v) { sp.edit().putBoolean("tour_done", v).commit(); saved() }
+
     var vibration: Boolean
         get() = sp.getBoolean("vibration", false)
         set(v) { sp.edit().putBoolean("vibration", v).commit(); saved() }
