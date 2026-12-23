@@ -4,7 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -37,7 +41,21 @@ class HomeShotTest {
             setContent {
                 NabdTheme(dark = dark) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        HomeScreen(state, onOpenReader = {}, onNavigate = {})
+                        // Same frame as the app: the screen's own background, then the bar underneath.
+                        androidx.compose.foundation.layout.Box(
+                            androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .background(com.qafost.nabd.ui.NabdTheme.colors.bg),
+                        ) {
+                            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier.weight(1f).fillMaxWidth(),
+                                ) {
+                                    HomeScreen(state, onOpenReader = {}, onNavigate = {})
+                                }
+                                com.qafost.nabd.ui.BottomBar(selected = 0, onSelect = {})
+                            }
+                        }
                     }
                 }
             }

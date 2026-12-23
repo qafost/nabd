@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,10 +65,15 @@ import com.qafost.nabd.ui.RoundIconButton
 import com.qafost.nabd.ui.TopBar
 
 @Composable
-fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: () -> Unit) {
+fun LibraryScreen(
+    state: AppState,
+    onOpenReader: (Int) -> Unit,
+    onOpenSettings: () -> Unit,
+    startTab: Int = 0,
+) {
     val c = NabdTheme.colors
     val context = LocalContext.current
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(startTab) }
     var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var pickReciter by remember { mutableStateOf(false) }

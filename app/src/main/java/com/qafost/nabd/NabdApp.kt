@@ -94,6 +94,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 
 sealed class Route {
     data object Tabs : Route()
+    data object Adhkar : Route()
     data class Reader(val surah: Int) : Route()
     data object Qibla : Route()
     data object Tasbih : Route()
@@ -400,6 +401,7 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
     // Which recorded line explains the screen the user is on right now.
     val guideKey = when (val r = route) {
         is Route.Tabs -> when (tab) { 0 -> "home"; 1 -> "adhkar"; 2 -> "prayer"; else -> "library" }
+        is Route.Adhkar -> "adhkar"
         is Route.Reader -> "reader"
         is Route.Qibla -> "qibla"
         is Route.Tasbih -> "adhkar"
@@ -415,15 +417,27 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
-                        0 -> HomeScreen(state, onOpenReader = { route = Route.Reader(it) }, onNavigate = { route = it })
-                        1 -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih })
+                        0 -> HomeScreen(
+                            state,
+                            onOpenReader = { route = Route.Reader(it) },
+                            onNavigate = { route = it },
+                            onOpenAdhkar = { route = Route.Adhkar },
+                        )
+                        1 -> LibraryScreen(
+                            state,
+                            onOpenReader = { route = Route.Reader(it) },
+                            onOpenSettings = { route = Route.Settings },
+                            startTab = 0,
+                        )
                         2 -> PrayerScreen(state, onOpenQibla = { route = Route.Qibla })
                         else -> LibraryScreen(
                             state,
                             onOpenReader = { route = Route.Reader(it) },
                             onOpenSettings = { route = Route.Settings },
+                            startTab = 2,
                         )
                     }
+                    is Route.Adhkar -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = { route = Route.Tabs })
                     is Route.Reader -> ReaderScreen(state, r.surah, onBack = { route = Route.Tabs })
                     is Route.Qibla -> QiblaScreen(state, onBack = { route = Route.Tabs })
                     is Route.Tasbih -> TasbihScreen(state, onBack = { route = Route.Tabs })

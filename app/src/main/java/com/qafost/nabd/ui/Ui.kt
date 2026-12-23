@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -164,29 +165,45 @@ fun TopBar(
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val c = NabdTheme.colors
-    val icons = listOf(Icons.Rounded.GraphicEq, Icons.Rounded.MenuBook, Icons.Rounded.Schedule, Icons.Rounded.Headphones)
+    // Right to left, as the design draws them: الرئيسية · القرآن · المواقيت · الاستماع
+    val items = listOf(
+        "الرئيسية" to Icons.Rounded.GraphicEq,
+        "القرآن" to Icons.Rounded.MenuBook,
+        "المواقيت" to Icons.Rounded.Schedule,
+        "الاستماع" to Icons.Rounded.Headphones,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .height(64.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(28.dp))
             .background(c.card)
-            .border(1.dp, c.line, RoundedCornerShape(50)),
+            .border(1.dp, c.line, RoundedCornerShape(28.dp)),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icons.forEachIndexed { i, icon ->
-            Box(
-                modifier = Modifier.weight(1f).height(64.dp).clickable { onSelect(i) },
-                contentAlignment = Alignment.Center,
+        items.forEachIndexed { i, (label, icon) ->
+            val on = i == selected
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().clickable { onSelect(i) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (i == selected) Pink else c.dim,
-                    modifier = Modifier.size(24.dp),
+                    tint = if (on) Pink else c.dim,
+                    modifier = Modifier.size(21.dp),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = label,
+                    color = if (on) Pink else c.dim,
+                    fontFamily = Kufi,
+                    fontSize = 10.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
         }

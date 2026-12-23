@@ -55,7 +55,12 @@ import com.qafost.nabd.ui.dotGrid
  * as they close, and the next prayer underneath. Numbers are the reference screens'.
  */
 @Composable
-fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route) -> Unit) {
+fun HomeScreen(
+    state: AppState,
+    onOpenReader: (Int) -> Unit,
+    onNavigate: (Route) -> Unit,
+    onOpenAdhkar: () -> Unit = {},
+) {
     val c = NabdTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -95,7 +100,7 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             fontSize = 32.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
         Text(
             "٥ مهام بسيطة، اخلّصها إمتى ما تحب.".arabicDigits(),
@@ -106,10 +111,10 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.card)
-                .border(1.dp, c.line, RoundedCornerShape(24.dp)).padding(20.dp),
+                .border(1.dp, c.line, RoundedCornerShape(24.dp)).padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
@@ -133,7 +138,7 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
                 }
                 Spacer(Modifier.width(16.dp))
                 Box(contentAlignment = Alignment.Center) {
-                    androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.size(78.dp)) {
                         val stroke = 7.dp.toPx()
                         drawArc(
                             color = androidx.compose.ui.graphics.Color(0xFF2A2A31),
@@ -160,19 +165,20 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Mono("$done من ${ring.tasks.size}".arabicDigits(), c.dim, 11)
             Spacer(Modifier.weight(1f))
             Text("مهام النهاردة", color = c.text, fontFamily = Kufi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         ring.tasks.forEach { task ->
             TaskRow(task = task) {
                 when (task.key) {
                     "quran" -> onOpenReader(state.prefs.khatmaPage.coerceIn(1, 604))
                     "tasbih" -> onNavigate(Route.Tasbih)
+                    "adhkar_morning", "adhkar_evening" -> onOpenAdhkar()
                     "listen" -> com.qafost.nabd.player.Playback.play(
                         context,
                         com.qafost.nabd.player.Playback.surah ?: 67,
@@ -183,9 +189,9 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
         }
 
         if (next != null) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("بعد ${clockLeft(next.second)}", color = Pink, fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -195,7 +201,7 @@ fun HomeScreen(state: AppState, onOpenReader: (Int) -> Unit, onNavigate: (Route)
                 Text("الصلاة الجاية: ${next.first.name}", color = c.text, fontFamily = Kufi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(16.dp))
     }
     }
 
@@ -221,12 +227,12 @@ private fun TaskRow(task: RingTask, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = 2.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (finished) c.card.copy(alpha = 0.85f) else c.card)
             .border(1.dp, if (finished) Pink.copy(alpha = 0.35f) else c.line, RoundedCornerShape(18.dp))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

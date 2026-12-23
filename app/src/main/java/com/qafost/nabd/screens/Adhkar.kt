@@ -103,7 +103,7 @@ fun Ring(
 }
 
 @Composable
-fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit) {
+fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit, onBack: (() -> Unit)? = null) {
     val c = NabdTheme.colors
     val context = LocalContext.current
     val items = state.adhkar
