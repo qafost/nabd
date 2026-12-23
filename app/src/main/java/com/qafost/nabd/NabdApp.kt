@@ -48,6 +48,9 @@ import com.qafost.nabd.data.QuranData
 import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.player.Voice
+import com.qafost.nabd.screens.AthanScreen
+import com.qafost.nabd.screens.DayScreen
+import com.qafost.nabd.screens.IqamaScreen
 import com.qafost.nabd.screens.AdhkarScreen
 import com.qafost.nabd.screens.CelebrateOverlay
 import com.qafost.nabd.screens.DuaScreen
@@ -58,6 +61,7 @@ import com.qafost.nabd.screens.PrayerScreen
 import com.qafost.nabd.screens.QiblaScreen
 import com.qafost.nabd.screens.ReaderScreen
 import com.qafost.nabd.screens.SettingsScreen
+import com.qafost.nabd.screens.TimesScreen
 import com.qafost.nabd.screens.VoiceAskScreen
 import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
@@ -95,6 +99,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 sealed class Route {
     data object Tabs : Route()
     data object Adhkar : Route()
+    data object Iqama : Route()
+    data object Times : Route()
+    data class Athan(val key: String) : Route()
     data class Reader(val surah: Int) : Route()
     data object Qibla : Route()
     data object Tasbih : Route()
@@ -402,6 +409,9 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
     val guideKey = when (val r = route) {
         is Route.Tabs -> when (tab) { 0 -> "home"; 1 -> "adhkar"; 2 -> "prayer"; else -> "library" }
         is Route.Adhkar -> "adhkar"
+        is Route.Iqama -> "prayer"
+        is Route.Times -> "prayer"
+        is Route.Athan -> "prayer"
         is Route.Reader -> "reader"
         is Route.Qibla -> "qibla"
         is Route.Tasbih -> "adhkar"
@@ -417,11 +427,12 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
-                        0 -> HomeScreen(
+                        0 -> DayScreen(
                             state,
-                            onOpenReader = { route = Route.Reader(it) },
-                            onNavigate = { route = it },
                             onOpenAdhkar = { route = Route.Adhkar },
+                            onOpenIqama = { route = Route.Iqama },
+                            onOpenReader = { route = Route.Reader(it) },
+                            onOpenTimes = { route = Route.Times },
                         )
                         1 -> LibraryScreen(
                             state,
@@ -429,14 +440,17 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
                             onOpenSettings = { route = Route.Settings },
                             startTab = 0,
                         )
-                        2 -> PrayerScreen(state, onOpenQibla = { route = Route.Qibla })
-                        else -> LibraryScreen(
-                            state,
-                            onOpenReader = { route = Route.Reader(it) },
-                            onOpenSettings = { route = Route.Settings },
-                            startTab = 2,
-                        )
+                        else -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = { route = Route.Tabs })
                     }
+                    is Route.Times -> TimesScreen(state, onBack = { route = Route.Tabs }, onEditIqama = { route = Route.Iqama })
+                    is Route.Iqama -> IqamaScreen(state, onBack = { route = Route.Times })
+                    is Route.Athan -> AthanScreen(
+                        state,
+                        prayerKey = r.key,
+                        onStopAdhan = { route = Route.Tabs },
+                        onOpenAdhkar = { route = Route.Adhkar },
+                        onClose = { route = Route.Tabs },
+                    )
                     is Route.Adhkar -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = { route = Route.Tabs })
                     is Route.Reader -> ReaderScreen(state, r.surah, onBack = { route = Route.Tabs })
                     is Route.Qibla -> QiblaScreen(state, onBack = { route = Route.Tabs })

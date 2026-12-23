@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun SpiritBackground(dark: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val top = if (dark) Color(0xFF14080F) else Color(0xFFF0E2E8)
-    val middle = if (dark) Color(0xFF0B0710) else Color(0xFFEADCE2)
-    val bottom = if (dark) Color(0xFF0A0610) else Color(0xFFE4D4DC)
+    val top = if (dark) Color(0xFF1A0A18) else Color(0xFFF0E2E8)
+    val middle = if (dark) Color(0xFF12060F) else Color(0xFFEADCE2)
+    val bottom = if (dark) Color(0xFF160A16) else Color(0xFFE4D4DC)
     val glow = if (dark) Color(0xFFFF2D78).copy(alpha = 0.16f) else Color(0xFF8E0E3E).copy(alpha = 0.08f)
     val lattice = if (dark) Color.White.copy(alpha = 0.05f) else Color(0xFF8E0E3E).copy(alpha = 0.035f)
-    val veilTop = if (dark) Color(0xFFFF2D78).copy(alpha = 0.07f) else Color(0xFF8E0E3E).copy(alpha = 0.05f)
+    val veilTop = if (dark) Color(0xFFFF2D78).copy(alpha = 0.05f) else Color(0xFF8E0E3E).copy(alpha = 0.05f)
     val veilBottom = Color.Transparent
 
     Box(modifier.fillMaxSize()) {

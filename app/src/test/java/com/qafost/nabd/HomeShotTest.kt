@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import com.qafost.nabd.screens.HomeScreen
 import com.qafost.nabd.ui.NabdTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +32,67 @@ class HomeShotTest {
 
     @Test
     fun homeLight() = shot("shot-home-light.png", dark = false)
+
+    @Test
+    fun timesDark() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        state.prefs.masjid = "مسجد النور"
+        com.qafost.nabd.data.Iqama.write(
+            state.prefs,
+            mapOf(
+                "fajr" to com.qafost.nabd.data.Iqama.Rule(com.qafost.nabd.data.Iqama.OFFSET, 20),
+                "dhuhr" to com.qafost.nabd.data.Iqama.Rule(com.qafost.nabd.data.Iqama.OFFSET, 15),
+                "asr" to com.qafost.nabd.data.Iqama.Rule(com.qafost.nabd.data.Iqama.OFFSET, 15),
+                "maghrib" to com.qafost.nabd.data.Iqama.Rule(com.qafost.nabd.data.Iqama.OFFSET, 10),
+                "isha" to com.qafost.nabd.data.Iqama.Rule(com.qafost.nabd.data.Iqama.OFFSET, 15),
+            ),
+        )
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        com.qafost.nabd.screens.TimesScreen(state, onBack = {}, onEditIqama = {})
+                    }
+                }
+            }
+        }
+        capture(activity, view, "shot-times.png")
+    }
+
+    private fun seeded(activity: ComponentActivity): AppState {
+        val state = AppState(activity.applicationContext)
+        state.prayer = com.qafost.nabd.data.PrayerDay(
+            times = listOf(
+                com.qafost.nabd.data.PrayerTime("fajr", "الفجر", "05:14", true),
+                com.qafost.nabd.data.PrayerTime("sunrise", "الشروق", "06:33", false),
+                com.qafost.nabd.data.PrayerTime("dhuhr", "الظهر", "11:52", true),
+                com.qafost.nabd.data.PrayerTime("asr", "العصر", "21:10", true),
+                com.qafost.nabd.data.PrayerTime("maghrib", "المغرب", "22:20", true),
+                com.qafost.nabd.data.PrayerTime("isha", "العشاء", "23:30", true),
+            ),
+            hijri = "٣ رجب ١٤٤٨",
+            city = "Cairo",
+            lat = 30.0444,
+            lon = 31.2357,
+        )
+        return state
+    }
+
+    private fun capture(activity: ComponentActivity, view: View, name: String) {
+        activity.setContentView(view)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, 1080, 2340)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val bitmap = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File(System.getProperty("java.io.tmpdir"), name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
 
     private fun shot(name: String, dark: Boolean) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -67,7 +127,7 @@ class HomeShotTest {
                                 androidx.compose.foundation.layout.Box(
                                     androidx.compose.ui.Modifier.weight(1f).fillMaxWidth(),
                                 ) {
-                                    HomeScreen(state, onOpenReader = {}, onNavigate = {})
+                                    com.qafost.nabd.screens.DayScreen(state, onOpenAdhkar = {}, onOpenIqama = {}, onOpenReader = {}, onOpenTimes = {})
                                 }
                                 com.qafost.nabd.ui.BottomBar(selected = 0, onSelect = {})
                             }

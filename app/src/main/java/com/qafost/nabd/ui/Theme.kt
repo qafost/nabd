@@ -43,6 +43,14 @@ fun setAccent(accent: Accent, dark: Boolean) {
 fun accentById(id: String?): Accent = Accents.firstOrNull { it.id == id } ?: Accents.last()
 
 val Kufi = FontFamily(Font(R.font.noto_kufi))
+
+/** The v2 identity: IBM Plex Sans Arabic for everything that is not Quran text. */
+val Plex = FontFamily(
+    Font(R.font.ibm_plex_sans_arabic_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold),
+)
 val Naskh = FontFamily(Font(R.font.amiri_quran))
 val Mono = FontFamily.Monospace
 
@@ -56,11 +64,11 @@ data class Palette(
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF0B0710),
-    card = Color(0xFF170F1B),
-    line = Color(0xFF2A1F30),
-    text = Color(0xFFF7F1F4),
-    dim = Color(0xFFA2939F),
+    bg = Color(0xFF150813),
+    card = Color(0xFF260D1F),
+    line = Color(0xFF3A1630),
+    text = Color(0xFFFFFFFF),
+    dim = Color(0xFFB9A3B0),
 )
 
 // The light theme is warm and deep on purpose: ivory-plum paper, plum ink, a rich dark pink

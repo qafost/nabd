@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MenuBook
@@ -165,22 +166,21 @@ fun TopBar(
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val c = NabdTheme.colors
-    // Right to left, as the design draws them: الرئيسية · القرآن · المواقيت · الاستماع
+    // Three tabs, right to left: اليوم · المصحف · الذكر
     val items = listOf(
-        "الرئيسية" to Icons.Rounded.GraphicEq,
-        "القرآن" to Icons.Rounded.MenuBook,
-        "المواقيت" to Icons.Rounded.Schedule,
-        "الاستماع" to Icons.Rounded.Headphones,
+        "اليوم" to Icons.Rounded.GraphicEq,
+        "المصحف" to Icons.Rounded.MenuBook,
+        "الذكر" to Icons.Rounded.Circle,
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .height(64.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(c.card)
-            .border(1.dp, c.line, RoundedCornerShape(28.dp)),
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .height(58.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(c.card.copy(alpha = 0.9f))
+            .border(1.dp, c.line, RoundedCornerShape(26.dp)),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -195,14 +195,14 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (on) Pink else c.dim,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = label,
                     color = if (on) Pink else c.dim,
-                    fontFamily = Kufi,
-                    fontSize = 10.sp,
+                    fontFamily = com.qafost.nabd.ui.Plex,
+                    fontSize = 11.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }

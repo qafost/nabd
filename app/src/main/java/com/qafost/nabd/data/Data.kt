@@ -354,6 +354,16 @@ class Prefs(context: Context) {
         adhanFor = set.joinToString(",")
     }
 
+    /** إقامة المسجد: one compact string for the five prayers, see [Iqama]. */
+    var iqama: String
+        get() = sp.getString("iqama", "") ?: ""
+        set(v) { sp.edit().putString("iqama", v).commit(); saved() }
+
+    /** The masjid name shown on the athan screen. */
+    var masjid: String
+        get() = sp.getString("masjid", "") ?: ""
+        set(v) { sp.edit().putString("masjid", v).commit(); saved() }
+
     /** The day a surah was last started from the player, so «اسمع سورة» can tick itself. */
     var listenedDay: String
         get() = sp.getString("listened_day", "") ?: ""
