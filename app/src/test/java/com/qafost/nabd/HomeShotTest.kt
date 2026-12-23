@@ -60,6 +60,22 @@ class HomeShotTest {
         capture(activity, view, "shot-times.png")
     }
 
+    @Test
+    fun readerDark() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        com.qafost.nabd.screens.ReaderScreen(state, surah = 67, onBack = {})
+                    }
+                }
+            }
+        }
+        capture(activity, view, "shot-reader.png")
+    }
+
     private fun seeded(activity: ComponentActivity): AppState {
         val state = AppState(activity.applicationContext)
         state.prayer = com.qafost.nabd.data.PrayerDay(

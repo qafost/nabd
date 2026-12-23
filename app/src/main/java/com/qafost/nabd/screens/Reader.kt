@@ -1,6 +1,8 @@
 package com.qafost.nabd.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import com.qafost.nabd.ui.Plex
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,21 +88,64 @@ fun ReaderScreen(state: AppState, surah: Int, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(
-            title = chapter.name,
-            subtitle = Playback.reciter.name,
-            onBack = onBack,
-            actions = {
-                RoundIconButton(Icons.Rounded.CheckCircle, size = 38.dp, tint = c.dim) {
-                    val next = state.quran.chapters.firstOrNull { it.n == surah + 1 }
-                    val pages = if (next != null) (next.page - chapter.page).coerceAtLeast(1) else 1
-                    state.prefs.quranPagesToday = state.prefs.quranPagesToday + pages
+        // ---- رأس المصحف (رسم ٢): «المصحف» صغير، اسم السورة كبير، مكية/مدنية · عدد الآيات، وخط وردي ----
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                    Text("المصحف", color = c.dim, fontFamily = Plex, fontSize = 11.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        chapter.name,
+                        color = c.text,
+                        fontFamily = Plex,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${if (chapter.makki) "مكية" else "مدنية"} · ${chapter.ayat} آية".arabicDigits(),
+                        color = c.dim,
+                        fontFamily = Plex,
+                        fontSize = 11.sp,
+                    )
                 }
-                RoundIconButton(Icons.Rounded.Download, size = 38.dp, tint = c.dim) {
-                    Downloads.start(context, Playback.reciter, surah, verses.size)
+                // وردك
+                val wirdTarget = if (state.prefs.wirdDays > 0) com.qafost.nabd.data.DayMath.pagesPerDay(state.prefs.wirdDays) else 20
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(c.card.copy(alpha = 0.8f))
+                        .border(1.dp, c.line, RoundedCornerShape(14.dp))
+                        .clickable { onBack() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text("وردك", color = c.dim, fontFamily = Plex, fontSize = 10.sp)
+                        Text(
+                            "${state.prefs.quranPagesToday} من $wirdTarget".arabicDigits(),
+                            color = Pink,
+                            fontFamily = Plex,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
-            },
-        )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(c.line, Pink, Color(0xFF8B3BD6)))),
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("‹ رجوع", color = c.dim, fontFamily = Plex, fontSize = 11.sp, modifier = Modifier.clickable { onBack() })
+                Spacer(Modifier.weight(1f))
+                Mono(formatClock(elapsed), c.dim, 11)
+            }
+        }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
