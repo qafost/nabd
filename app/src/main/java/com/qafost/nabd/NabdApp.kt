@@ -410,6 +410,7 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            com.qafost.nabd.updates.UpdateBanner()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {

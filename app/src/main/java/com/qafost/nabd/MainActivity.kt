@@ -11,6 +11,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.qafost.nabd.data.Prefs
 import com.qafost.nabd.notify.AdhkarNotifications
+import com.qafost.nabd.updates.UpdateCenter
+import com.qafost.nabd.updates.UpdateWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -35,6 +37,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { AdhkarNotifications.schedule(applicationContext, Prefs(applicationContext).adhkarNotify) }
             runCatching { com.qafost.nabd.updates.IconSwitcher.apply(applicationContext, Prefs(applicationContext).accent) }
+            // Look for a newer release on open and every six hours, even when the app is closed.
+            runCatching { UpdateWorker.schedule(applicationContext) }
+            runCatching { UpdateCenter.check(applicationContext) }
         }
     }
 }
