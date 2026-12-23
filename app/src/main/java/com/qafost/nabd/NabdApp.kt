@@ -38,6 +38,9 @@ import com.qafost.nabd.screens.ReaderScreen
 import com.qafost.nabd.screens.SettingsScreen
 import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
+import com.qafost.nabd.ui.Accents
+import com.qafost.nabd.ui.accentById
+import com.qafost.nabd.ui.setAccent
 import com.qafost.nabd.ui.NabdTheme
 import kotlinx.coroutines.launch
 
@@ -55,9 +58,10 @@ class AppState(context: Context) {
     val quran = QuranData(context)
     val adhkar: List<Dhikr> = Adhkar.load(context)
     var prayer by mutableStateOf<PrayerDay?>(null)
-    var dark by mutableStateOf(prefs.dark)
+    var themeMode by mutableStateOf(prefs.themeMode)
 
     init {
+        setAccent(accentById(prefs.accent), prefs.themeMode != "light")
         Playback.quran = quran
         Playback.setReciter(context, com.qafost.nabd.data.Reciters.byId(prefs.reciterId))
     }
@@ -75,7 +79,16 @@ fun NabdRoot(context: Context) {
         state.prayer = state.prayer ?: PrayerApi.load(context, force = true)
     }
 
-    NabdTheme(dark = state.dark) {
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = when (state.themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> systemDark
+    }
+    androidx.compose.runtime.LaunchedEffect(state.themeMode, state.prefs.accent) {
+        setAccent(accentById(state.prefs.accent), dark)
+    }
+    NabdTheme(dark = dark) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Box(
                 modifier = Modifier

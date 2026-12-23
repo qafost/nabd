@@ -217,7 +217,7 @@ fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: 
                                 size = 32.dp,
                                 tint = if (Downloads.isDownloaded(context, Playback.reciter, chapter.n)) Pink else c.dim,
                             ) {
-                                Downloads.start(context, scope, Playback.reciter, chapter.n, chapter.ayat)
+                                Downloads.start(context, Playback.reciter, chapter.n, chapter.ayat)
                             }
                             RoundIconButton(Icons.Rounded.PlayArrow, size = 34.dp, tint = c.dim) {
                                 Playback.play(context, chapter.n, 0)

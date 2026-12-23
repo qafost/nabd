@@ -60,6 +60,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.Qibla
+import com.qafost.nabd.data.todayStamp
 import com.qafost.nabd.notify.PrayerAlarms
 import com.qafost.nabd.ui.Divider
 import com.qafost.nabd.ui.Mono
@@ -101,6 +102,10 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
             delay(1000)
             tick++
         }
+    }
+
+    LaunchedEffect(todayStamp()) {
+        state.prayer = com.qafost.nabd.data.PrayerApi.load(context)
     }
 
     LaunchedEffect(day) {
@@ -177,6 +182,8 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clickable {
                         if (prayer.key != "sunrise") {
                             state.prefs.setAdhan(prayer.key, !on)
+                            val enabled = day.times.filter { state.prefs.adhanOn(it.key) }.map { it.key }.toSet()
+                            if (state.prefs.adhanEnabled) PrayerAlarms.schedule(context, day, enabled)
                         }
                     }.padding(vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,

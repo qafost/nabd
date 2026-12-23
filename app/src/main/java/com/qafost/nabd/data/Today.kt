@@ -52,8 +52,7 @@ fun computeRing(
     val evening = adhkarPart("evening")
     val adhkarDone = (morning + evening) / 2f
 
-    val wirdDays = prefs.wirdDays.coerceAtLeast(1)
-    val pagesPerDay = (604 + wirdDays - 1) / wirdDays
+    val pagesPerDay = DayMath.pagesPerDay(prefs.wirdDays)
     val pagesDone = prefs.quranPagesToday
     val quranFraction = (pagesDone.toFloat() / pagesPerDay).coerceIn(0f, 1f)
 

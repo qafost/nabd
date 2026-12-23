@@ -97,7 +97,7 @@ fun ReaderScreen(state: AppState, surah: Int, onBack: () -> Unit) {
                     state.prefs.quranPagesToday = state.prefs.quranPagesToday + pages
                 }
                 RoundIconButton(Icons.Rounded.Download, size = 38.dp, tint = c.dim) {
-                    Downloads.start(context, scope, Playback.reciter, surah, verses.size)
+                    Downloads.start(context, Playback.reciter, surah, verses.size)
                 }
             },
         )

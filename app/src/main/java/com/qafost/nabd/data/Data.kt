@@ -65,7 +65,8 @@ object Reciters {
 /** Quran text, chapter index and measured surah durations, all from api.quran.com + the audio files themselves. */
 class QuranData(context: Context) {
     val chapters: List<Chapter>
-    private val verses: Map<Int, List<String>>
+    private val context: Context = context.applicationContext
+    private val cache = mutableMapOf<Int, List<String>>()
     val durations: Map<Int, Int>
 
     init {
@@ -74,16 +75,17 @@ class QuranData(context: Context) {
             val o = chJson.getJSONObject(i)
             Chapter(o.getInt("n"), o.getString("name"), o.getInt("ayat"), o.getInt("page"), o.getBoolean("makki"), o.getBoolean("bismillah"))
         }
-        val vJson = JSONObject(context.assets.open("quran.json").bufferedReader().readText())
-        verses = vJson.keys().asSequence().associate { key ->
-            val arr = vJson.getJSONArray(key)
-            key.toInt() to (0 until arr.length()).map { arr.getString(it) }
-        }
         val dJson = JSONObject(context.assets.open("durations.json").bufferedReader().readText())
         durations = dJson.keys().asSequence().associate { it.toInt() to dJson.getInt(it) }
     }
 
-    fun versesOf(surah: Int): List<String> = verses[surah] ?: emptyList()
+    /** One asset file per surah, read on demand, so startup only touches what the first screen needs. */
+    fun versesOf(surah: Int): List<String> = cache.getOrPut(surah) {
+        runCatching {
+            val arr = JSONArray(context.assets.open("quran/$surah.json").bufferedReader().readText())
+            (0 until arr.length()).map { arr.getString(it) }
+        }.getOrDefault(emptyList())
+    }
     fun chapter(surah: Int): Chapter = chapters.first { it.n == surah }
     fun durationOf(surah: Int): Int? = durations[surah]
 }
@@ -162,7 +164,7 @@ object PrayerApi {
         parse(body)
     }
 
-    private fun parse(body: String): PrayerDay? = runCatching {
+    internal fun parse(body: String): PrayerDay? = runCatching {
         val root = JSONObject(body)
         val data = root.getJSONObject("data")
         val t = data.getJSONObject("timings")
@@ -205,6 +207,39 @@ object Qibla {
     }
 }
 
+/** Pure date maths for the daily ring and the streak, so it can be unit-tested away from the device. */
+object DayMath {
+    fun offset(day: String, days: Int): String {
+        val parts = day.split("-")
+        if (parts.size != 3) return day
+        val cal = Calendar.getInstance().apply {
+            clear()
+            set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+            add(Calendar.DAY_OF_MONTH, days)
+        }
+        return "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    }
+
+    /** Streak value after completing [today]; continues only when yesterday was completed too. */
+    fun nextStreak(lastComplete: String, today: String, current: Int): Int = when (lastComplete) {
+        today -> current.coerceAtLeast(1)
+        offset(today, -1) -> current + 1
+        else -> 1
+    }
+
+    /** Streak value when a new day starts; broken if the last completed day is older than yesterday. */
+    fun streakAtDayStart(lastComplete: String, today: String, current: Int): Int {
+        if (lastComplete.isEmpty()) return current
+        if (lastComplete == today || lastComplete == offset(today, -1)) return current
+        return 0
+    }
+
+    fun pagesPerDay(days: Int): Int {
+        val d = days.coerceAtLeast(1)
+        return (604 + d - 1) / d
+    }
+}
+
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("nabd", Context.MODE_PRIVATE)
 
@@ -224,9 +259,18 @@ class Prefs(context: Context) {
         get() = sp.getInt("khatma", 4)
         set(v) { sp.edit().putInt("khatma", v.coerceIn(0, 604)).apply() }
 
+    var accent: String
+        get() = sp.getString("accent", "pink") ?: "pink"
+        set(v) { sp.edit().putString("accent", v).apply() }
+
+    /** "dark", "light" or "auto". */
+    var themeMode: String
+        get() = sp.getString("theme_mode", "dark") ?: "dark"
+        set(v) { sp.edit().putString("theme_mode", v).apply() }
+
     var dark: Boolean
-        get() = sp.getBoolean("dark", true)
-        set(v) { sp.edit().putBoolean("dark", v).apply() }
+        get() = themeMode == "dark"
+        set(v) { themeMode = if (v) "dark" else "light" }
 
     var vibration: Boolean
         get() = sp.getBoolean("vibration", false)
@@ -317,11 +361,7 @@ class Prefs(context: Context) {
         get() = sp.getString("last_complete", "") ?: ""
         set(v) { sp.edit().putString("last_complete", v).apply() }
 
-    private fun dayOffset(days: Int): String {
-        val c = java.util.Calendar.getInstance()
-        c.add(java.util.Calendar.DAY_OF_YEAR, days)
-        return "%04d-%02d-%02d".format(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
-    }
+    private fun dayOffset(days: Int): String = DayMath.offset(todayStamp(), days)
 
     /** Rolls the daily counters over when a new day starts, and breaks the streak after a missed day. */
     fun rollDay(day: String) {
@@ -330,12 +370,12 @@ class Prefs(context: Context) {
         quranPagesToday = 0
         tasbihToday = 0
         duaToday = false
-        if (lastComplete.isNotEmpty() && lastComplete != day && lastComplete != dayOffset(-1)) streak = 0
+        streak = DayMath.streakAtDayStart(lastComplete, day, streak)
     }
 
     fun completeDay(day: String) {
         if (lastComplete == day) return
-        streak = if (lastComplete == dayOffset(-1)) streak + 1 else 1
+        streak = DayMath.nextStreak(lastComplete, day, streak)
         if (streak > bestStreak) bestStreak = streak
         lastComplete = day
     }

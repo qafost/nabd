@@ -3,9 +3,9 @@ package com.qafost.nabd.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -125,6 +126,54 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
             }
             SwitchRow("اهتزاز السبحة", state.prefs.vibration) { state.prefs.vibration = it }
 
+            GroupLabel("لون التطبيق")
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkNow = when (state.themeMode) { "light" -> false; "dark" -> true; else -> systemDark }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                com.qafost.nabd.ui.Accents.forEach { accent ->
+                    val selected = state.prefs.accent == accent.id
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (darkNow) accent.dark else accent.light)
+                            .border(if (selected) 2.dp else 0.dp, if (selected) c.text else Color.Transparent, CircleShape)
+                            .clickable {
+                                state.prefs.accent = accent.id
+                                com.qafost.nabd.ui.setAccent(accent, darkNow)
+                                com.qafost.nabd.updates.IconSwitcher.apply(context, accent.id)
+                            },
+                    )
+                }
+            }
+            Text(
+                "الأيقونة على الشاشة الرئيسية بتاخد نفس اللون (ممكن تحتاج ثانية أو سحب الشاشة عشان تتحدّث).",
+                color = c.dim,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
+            Divider()
+
+            GroupLabel("المظهر")
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("dark" to "غامق", "light" to "فاتح", "auto" to "تلقائي").forEach { (mode, label) ->
+                    val selected = state.themeMode == mode
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(1.dp, if (selected) Pink else c.line, RoundedCornerShape(50))
+                            .clickable { state.themeMode = mode; state.prefs.themeMode = mode }
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                    ) {
+                        Text(label, color = if (selected) Pink else c.dim, fontSize = 12.sp)
+                    }
+                }
+            }
+            Divider()
+
             GroupLabel("عام")
             NavRow("المواقيت", "طريقة الحساب: رابطة العالم الإسلامي") { methodOpen = !methodOpen }
             if (methodOpen) {
@@ -136,7 +185,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 )
                 Divider()
             }
-            SwitchRow("المظهر الداكن", state.dark) { state.dark = it; state.prefs.dark = it }
+
             GroupLabel("التحديثات")
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 14.dp),

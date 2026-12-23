@@ -3,6 +3,7 @@ package com.qafost.nabd.data
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -12,6 +13,7 @@ import java.net.URL
 
 /** Surah downloads: every ayah of the surah is fetched once and then played from the phone. */
 object Downloads {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val progress = mutableStateMapOf<Int, Float>()
     val downloading = mutableStateMapOf<Int, Boolean>()
 
@@ -38,11 +40,11 @@ object Downloads {
         return if (f.exists() && f.length() > 0) f.toURI().toString() else Reciters.ayahUrl(reciter, surah, ayah)
     }
 
-    fun start(context: Context, scope: CoroutineScope, reciter: Reciter, surah: Int, ayahCount: Int) {
+    fun start(context: Context, reciter: Reciter, surah: Int, ayahCount: Int) {
         if (downloading[surah] == true) return
         downloading[surah] = true
         progress[surah] = 0f
-        scope.launch(Dispatchers.IO) {
+        scope.launch {
             val d = dir(context, reciter, surah)
             d.mkdirs()
             var done = 0

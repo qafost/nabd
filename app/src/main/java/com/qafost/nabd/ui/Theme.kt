@@ -16,7 +16,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.qafost.nabd.R
 
-val Pink = Color(0xFFFF2D78)
+data class Accent(val id: String, val name: String, val dark: Color, val light: Color)
+
+val Accents = listOf(
+    Accent("green", "أخضر قرآني", Color(0xFF35C77A), Color(0xFF0F7A46)),
+    Accent("gold", "ذهبي", Color(0xFFE0B252), Color(0xFF8A5A00)),
+    Accent("navy", "كحلي", Color(0xFF5B8DEF), Color(0xFF1B3F8F)),
+    Accent("maroon", "نبيتي", Color(0xFFE0526E), Color(0xFF9B1B36)),
+    Accent("pink", "وردي", Color(0xFFFF2D78), Color(0xFFC4104F)),
+)
+
+private val accentState = androidx.compose.runtime.mutableStateOf(Accents.last().dark)
+
+/** The single accent colour of the whole app; reading it inside a composable keeps that composable in sync. */
+val Pink: Color get() = accentState.value
+
+fun setAccent(accent: Accent, dark: Boolean) {
+    accentState.value = if (dark) accent.dark else accent.light
+}
+
+fun accentById(id: String?): Accent = Accents.firstOrNull { it.id == id } ?: Accents.last()
 
 val Kufi = FontFamily(Font(R.font.noto_kufi))
 val Naskh = FontFamily(Font(R.font.amiri_quran))
@@ -28,7 +47,7 @@ data class Palette(
     val line: Color,
     val text: Color,
     val dim: Color,
-    val pink: Color = Pink,
+    val pink: Color = Color(0xFFFF2D78),
 )
 
 val DarkPalette = Palette(
@@ -40,11 +59,11 @@ val DarkPalette = Palette(
 )
 
 val LightPalette = Palette(
-    bg = Color(0xFFF5F5F7),
+    bg = Color(0xFFFFFFFF),
     card = Color(0xFFFFFFFF),
-    line = Color(0xFFE2E2E8),
-    text = Color(0xFF0B0B0E),
-    dim = Color(0xFF6E6E78),
+    line = Color(0xFFE6E6EC),
+    text = Color(0xFF14141A),
+    dim = Color(0xFF5F5F6B),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }

@@ -16,6 +16,7 @@ data class LatestRelease(
     val versionName: String,
     val apkUrl: String,
     val pageUrl: String,
+    val size: Long,
 )
 
 /**
@@ -35,25 +36,25 @@ object Updates {
             val assets = root.optJSONArray("assets") ?: return@runCatching null
             var apk: String? = null
             var meta: String? = null
+            var size = 0L
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) apk = asset.optString("browser_download_url")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    apk = asset.optString("browser_download_url")
+                    size = asset.optLong("size", 0L)
+                }
                 if (name == "version.json") meta = asset.optString("browser_download_url")
             }
             if (apk.isNullOrBlank()) return@runCatching null
-            var code = tag.split(".").let { parts ->
-                val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                major * 100 + minor
-            }
+            var code = versionCodeFromTag(tag)
             var name = tag
             if (!meta.isNullOrBlank()) {
                 val m = JSONObject(get(meta))
                 code = m.optInt("versionCode", code)
                 name = m.optString("versionName", name)
             }
-            LatestRelease(code, name, apk!!, page)
+            LatestRelease(code, name, apk!!, page, size)
         }.getOrNull()
     }
 
@@ -88,8 +89,25 @@ object Updates {
                 }
             }
             conn.disconnect()
+            if (latest.size > 0 && target.length() != latest.size) {
+                target.delete()
+                throw java.io.IOException("size mismatch: ${target.length()} != ${latest.size}")
+            }
+            if (target.length() < 1024 * 1024) {
+                target.delete()
+                throw java.io.IOException("file too small")
+            }
             target
         }
+
+    /** v1.3 -> 103, used only when a release has no version.json asset. */
+    internal fun versionCodeFromTag(tag: String): Int {
+        val clean = tag.removePrefix("v")
+        val parts = clean.split(".")
+        val major = parts.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+        val minor = parts.getOrNull(1)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+        return major * 100 + minor
+    }
 
     fun install(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
