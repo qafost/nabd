@@ -62,6 +62,12 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.graphics.luminance
+import com.airbnb.lottie.compose.rememberLottieComposition
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieAnimation
+import androidx.compose.animation.Crossfade
 
 /** Where the companion is: the recorded voice drives talk, a tap drives point, a win drives celebrate. */
 object BlobState {
@@ -78,54 +84,52 @@ fun Blob(
     state: String = "idle",
     dark: Boolean = true,
     modifier: Modifier = Modifier,
+    onFinished: () -> Unit = {},
 ) {
-    val t = rememberInfiniteTransition(label = "blob")
-    val phase by t.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (state == "talk") 900 else 2600, easing = LinearEasing)),
-        label = "phase",
-    )
-    Canvas(modifier.size(size)) {
-        val cx = this.size.width / 2f
-        val cy = this.size.height / 2f
-        val r = this.size.minDimension / 2f * 0.94f
-        val wobbleAmount = if (state == "talk") 0.11f else 0.07f
-        val path = Path()
-        val points = 12
-        for (i in 0..points) {
-            val a = (i.toFloat() / points) * 2f * PI.toFloat()
-            val wobble = 1f + wobbleAmount * sin(a * 3f + phase * 2f * PI.toFloat())
-            val x = cx + cos(a) * r * wobble
-            val y = cy + sin(a) * r * wobble
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        drawPath(
-            path = path,
-            brush = Brush.linearGradient(
-                colors = listOf(Pink, Color(0xFFB03BF0)),
-                start = Offset(0f, 0f),
-                end = Offset(this.size.width, this.size.height),
-            ),
-        )
-        drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx - r * 0.30f, cy - r * 0.14f))
-        drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx + r * 0.30f, cy - r * 0.14f))
-        val mouth = if (state == "talk") r * (0.10f + 0.10f * sin(phase * 2f * PI.toFloat())) else r * 0.16f
-        drawCircle(Color(0xFF08080A), radius = mouth, center = Offset(cx, cy + r * 0.26f))
+    // 120ms cross-fade on the same canvas, so switching state never cuts.
+    Crossfade(targetState = state, animationSpec = tween(120), label = "blob") { current ->
+        BlobAnimation(size = size, state = current, dark = dark, onFinished = onFinished)
     }
 }
 
+@Composable
+private fun BlobAnimation(size: Dp, state: String, dark: Boolean, onFinished: () -> Unit) {
+    val asset = "blob/" + state + (if (dark) "-dark" else "") + ".json"
+    val composition by rememberLottieComposition(LottieCompositionSpec.Asset(asset))
+    val oneShot = state == "point" || state == "celebrate"
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = if (oneShot) 1 else LottieConstants.IterateForever,
+    )
+    LaunchedEffect(state, progress) {
+        if (oneShot && composition != null && progress >= 1f) onFinished()
+    }
+    if (composition == null) {
+        Box(
+            Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Pink, Color(0xFFB03BF0)))),
+        )
+    } else {
+        LottieAnimation(
+            composition = composition,
+            progress = { progress },
+            modifier = Modifier.size(size),
+        )
+    }
+}
 /** Shown for three seconds after the user finishes a wird, a prayer or a tasbih target. */
 @Composable
 fun CelebrateOverlay() {
     if (!BlobState.celebrate) return
-    LaunchedEffect(Unit) {
-        delay(3000)
-        BlobState.celebrate = false
-    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Blob(size = 160.dp, state = "celebrate", dark = NabdTheme.colors.bg.luminance() < 0.5f)
+        Blob(
+            size = 160.dp,
+            state = "celebrate",
+            dark = NabdTheme.colors.bg.luminance() < 0.5f,
+            onFinished = { BlobState.celebrate = false },
+        )
     }
 }
 
@@ -296,14 +300,14 @@ fun GuideBubble(prefs: Prefs, screenKey: String, modifier: Modifier = Modifier) 
                 pointing -> "point"
                 else -> "idle"
             }
-            LaunchedEffect(pointing, Voice.speaking) {
-                if (pointing && !Voice.speaking) {
-                    delay(3000)
-                    pointing = false
-                }
-            }
+
             Box(Modifier.size(64.dp).shadow(16.dp, CircleShape)) {
-                Blob(size = 64.dp, state = state, dark = dark)
+                Blob(
+                    size = 64.dp,
+                    state = state,
+                    dark = dark,
+                    onFinished = { pointing = false },
+                )
             }
         }
     }
