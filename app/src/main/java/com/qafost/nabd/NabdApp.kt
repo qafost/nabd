@@ -49,6 +49,7 @@ import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.player.Voice
 import com.qafost.nabd.screens.AdhkarScreen
+import com.qafost.nabd.screens.CelebrateOverlay
 import com.qafost.nabd.screens.DuaScreen
 import com.qafost.nabd.screens.GuideBubble
 import com.qafost.nabd.screens.HomeScreen
@@ -216,6 +217,7 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
                 Box(Modifier.navigationBarsPadding())
             }
         }
+        CelebrateOverlay()
         GuideBubble(
             prefs = state.prefs,
             screenKey = guideKey,

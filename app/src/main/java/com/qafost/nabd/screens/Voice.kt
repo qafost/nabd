@@ -61,26 +61,41 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.ui.graphics.luminance
 
-/** The companion: an irregular, softly moving blob. Placeholder art until the Lottie lands. */
+/** Where the companion is: the recorded voice drives talk, a tap drives point, a win drives celebrate. */
+object BlobState {
+    var celebrate by mutableStateOf(false)
+}
+
+/**
+ * The companion, drawn in Compose until the 60fps Lottie files land: an irregular, softly moving
+ * blob that reacts to the recorded voice (talk) and to a tap (point).
+ */
 @Composable
-fun Blob(size: Dp = 64.dp, modifier: Modifier = Modifier) {
+fun Blob(
+    size: Dp = 64.dp,
+    state: String = "idle",
+    dark: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
     val t = rememberInfiniteTransition(label = "blob")
     val phase by t.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(if (state == "talk") 900 else 2600, easing = LinearEasing)),
         label = "phase",
     )
     Canvas(modifier.size(size)) {
         val cx = this.size.width / 2f
         val cy = this.size.height / 2f
         val r = this.size.minDimension / 2f * 0.94f
+        val wobbleAmount = if (state == "talk") 0.11f else 0.07f
         val path = Path()
         val points = 12
         for (i in 0..points) {
             val a = (i.toFloat() / points) * 2f * PI.toFloat()
-            val wobble = 1f + 0.07f * sin(a * 3f + phase * 2f * PI.toFloat())
+            val wobble = 1f + wobbleAmount * sin(a * 3f + phase * 2f * PI.toFloat())
             val x = cx + cos(a) * r * wobble
             val y = cy + sin(a) * r * wobble
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -89,14 +104,28 @@ fun Blob(size: Dp = 64.dp, modifier: Modifier = Modifier) {
         drawPath(
             path = path,
             brush = Brush.linearGradient(
-                colors = listOf(Pink, Color(0xFF7C4DFF)),
+                colors = listOf(Pink, Color(0xFFB03BF0)),
                 start = Offset(0f, 0f),
                 end = Offset(this.size.width, this.size.height),
             ),
         )
         drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx - r * 0.30f, cy - r * 0.14f))
         drawCircle(Color(0xFF08080A), radius = r * 0.12f, center = Offset(cx + r * 0.30f, cy - r * 0.14f))
-        drawCircle(Color(0xFF08080A), radius = r * 0.16f, center = Offset(cx, cy + r * 0.26f))
+        val mouth = if (state == "talk") r * (0.10f + 0.10f * sin(phase * 2f * PI.toFloat())) else r * 0.16f
+        drawCircle(Color(0xFF08080A), radius = mouth, center = Offset(cx, cy + r * 0.26f))
+    }
+}
+
+/** Shown for three seconds after the user finishes a wird, a prayer or a tasbih target. */
+@Composable
+fun CelebrateOverlay() {
+    if (!BlobState.celebrate) return
+    LaunchedEffect(Unit) {
+        delay(3000)
+        BlobState.celebrate = false
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Blob(size = 160.dp, state = "celebrate", dark = NabdTheme.colors.bg.luminance() < 0.5f)
     }
 }
 
@@ -120,7 +149,11 @@ fun VoiceAskScreen(prefs: Prefs, onDone: (String) -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Blob(size = 96.dp)
+            Blob(
+                size = 96.dp,
+                state = if (Voice.speaking) "talk" else "idle",
+                dark = c.bg.luminance() < 0.5f,
+            )
             Spacer(Modifier.height(26.dp))
             Text(
                 "أنا نبض، هرافقك في التطبيق وأشرحلك كل حاجة.",
@@ -224,6 +257,7 @@ fun GuideBubble(prefs: Prefs, screenKey: String, modifier: Modifier = Modifier) 
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     var visible by remember { mutableStateOf(false) }
+    var pointing by remember { mutableStateOf(false) }
 
     LaunchedEffect(screenKey, prefs.voiceOn, prefs.voiceGender) {
         visible = prefs.voiceOn && prefs.voiceGender != "off"
@@ -250,16 +284,26 @@ fun GuideBubble(prefs: Prefs, screenKey: String, modifier: Modifier = Modifier) 
                         offsetY += drag.y
                     }
                 }
-                .clickable { Voice.explain(context, prefs, screenKey, force = true) },
+                .clickable {
+                    pointing = true
+                    Voice.explain(context, prefs, screenKey, force = true)
+                },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .shadow(16.dp, CircleShape)
-                    .clip(CircleShape),
-            ) {
-                Blob(size = 56.dp)
+            val dark = NabdTheme.colors.bg.luminance() < 0.5f
+            val state = when {
+                Voice.speaking -> "talk"
+                pointing -> "point"
+                else -> "idle"
+            }
+            LaunchedEffect(pointing, Voice.speaking) {
+                if (pointing && !Voice.speaking) {
+                    delay(3000)
+                    pointing = false
+                }
+            }
+            Box(Modifier.size(64.dp).shadow(16.dp, CircleShape)) {
+                Blob(size = 64.dp, state = state, dark = dark)
             }
         }
     }

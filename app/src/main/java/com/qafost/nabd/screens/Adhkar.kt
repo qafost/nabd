@@ -278,6 +278,7 @@ fun TasbihScreen(state: AppState, onBack: () -> Unit) {
                 state.prefs.tasbihToday = state.prefs.tasbihToday + 1
                 buzz(context, state.prefs.vibration)
                 if (count >= target) {
+                    BlobState.celebrate = true
                     state.prefs.tasbihTotal = state.prefs.tasbihTotal + target
                 }
             }) {
