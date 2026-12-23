@@ -236,14 +236,14 @@ class Prefs(context: Context) {
         get() = sp.getString("adhkar_day", "") ?: ""
         set(v) { sp.edit().putString("adhkar_day", v).apply() }
 
-    fun adhkarCounts(day: String): IntArray {
-        val raw = if (adhkarDay == day) sp.getString("adhkar_counts", "") ?: "" else ""
+    fun adhkarCounts(day: String, period: String): IntArray {
+        val raw = if (adhkarDay == "$day:$period") sp.getString("adhkar_counts", "") ?: "" else ""
         if (raw.isBlank()) return IntArray(0)
         return raw.split(",").mapNotNull { it.toIntOrNull() }.toIntArray()
     }
 
-    fun saveAdhkarCounts(day: String, counts: IntArray) {
-        sp.edit().putString("adhkar_day", day).putString("adhkar_counts", counts.joinToString(",")).apply()
+    fun saveAdhkarCounts(day: String, period: String, counts: IntArray) {
+        sp.edit().putString("adhkar_day", "$day:$period").putString("adhkar_counts", counts.joinToString(",")).apply()
     }
 
     var favorites: String

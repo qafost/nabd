@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.Qibla
@@ -266,7 +269,17 @@ fun QiblaScreen(state: AppState, onBack: () -> Unit) {
     val c = NabdTheme.colors
     val context = LocalContext.current
     val day = state.prayer
-    val here = remember { lastLocation(context) }
+    var here by remember { mutableStateOf(lastLocation(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        here = lastLocation(context)
+    }
+    LaunchedEffect(Unit) {
+        if (!hasLocation(context)) {
+            permission.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        }
+    }
     val lat = here?.first ?: day?.lat ?: 30.0444
     val lon = here?.second ?: day?.lon ?: 31.2357
     val bearing = Qibla.bearing(lat, lon)

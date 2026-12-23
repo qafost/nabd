@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.Reciters
+import com.qafost.nabd.notify.AdhkarNotifications
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.ui.Divider
 import com.qafost.nabd.ui.NabdTheme
@@ -100,7 +101,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
             GroupLabel("التنبيهات")
             SwitchRow("أذان الصلوات", state.prefs.adhanEnabled) { state.prefs.adhanEnabled = it }
-            SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) { state.prefs.adhkarNotify = it }
+            SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) {
+                state.prefs.adhkarNotify = it
+                AdhkarNotifications.schedule(context, it)
+            }
             SwitchRow("اهتزاز السبحة", state.prefs.vibration) { state.prefs.vibration = it }
 
             GroupLabel("عام")
@@ -115,7 +119,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 Divider()
             }
             SwitchRow("المظهر الداكن", state.dark) { state.dark = it; state.prefs.dark = it }
-            NavRow("عن التطبيق", "الإصدار 1.0") {}
+            NavRow("عن التطبيق", "الإصدار 1.1") {}
             Spacer(Modifier.height(30.dp))
         }
     }

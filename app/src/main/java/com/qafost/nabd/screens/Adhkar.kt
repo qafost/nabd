@@ -110,8 +110,9 @@ fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit) {
     var evening by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     val day = todayStamp()
-    var counts by remember {
-        val saved = state.prefs.adhkarCounts(day)
+    val period = if (evening) "evening" else "morning"
+    var counts by remember(evening) {
+        val saved = state.prefs.adhkarCounts(day, period)
         mutableStateOf(IntArray(items.size) { saved.getOrElse(it) { 0 } })
     }
 
@@ -122,7 +123,7 @@ fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit) {
     fun bump() {
         if (done < item.repeat) {
             counts = counts.copyOf().also { it[index] = done + 1 }
-            state.prefs.saveAdhkarCounts(day, counts)
+            state.prefs.saveAdhkarCounts(day, period, counts)
             buzz(context, state.prefs.vibration)
         }
     }

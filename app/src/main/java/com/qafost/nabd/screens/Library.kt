@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +67,7 @@ fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: 
     var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var pickReciter by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val chapters: List<Chapter> = when (tab) {
         1 -> state.quran.chapters.filter { state.prefs.isFavorite(it.n) }
@@ -172,9 +175,21 @@ fun LibraryScreen(state: AppState, onOpenReader: (Int) -> Unit, onOpenSettings: 
                                 c.dim, 10,
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        RoundIconButton(Icons.Rounded.PlayArrow, size = 34.dp, tint = c.dim) {
-                            Playback.play(context, chapter.n, 0)
+                        Spacer(Modifier.width(8.dp))
+                        val progress = Downloads.progress[chapter.n]
+                        if (progress != null && progress < 1f) {
+                            Mono("${(progress * 100).toInt()}%", Pink, 10)
+                        } else {
+                            RoundIconButton(
+                                Icons.Rounded.Download,
+                                size = 32.dp,
+                                tint = if (Downloads.isDownloaded(context, Playback.reciter, chapter.n)) Pink else c.dim,
+                            ) {
+                                Downloads.start(context, scope, Playback.reciter, chapter.n, chapter.ayat)
+                            }
+                            RoundIconButton(Icons.Rounded.PlayArrow, size = 34.dp, tint = c.dim) {
+                                Playback.play(context, chapter.n, 0)
+                            }
                         }
                     }
                     Divider(Modifier.padding(horizontal = 20.dp))
