@@ -1,0 +1,175 @@
+package com.qafost.nabd.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qafost.nabd.AppState
+import com.qafost.nabd.data.Reciters
+import com.qafost.nabd.player.Playback
+import com.qafost.nabd.ui.Divider
+import com.qafost.nabd.ui.NabdTheme
+import com.qafost.nabd.ui.Pink
+import com.qafost.nabd.ui.TopBar
+
+@Composable
+fun SettingsScreen(state: AppState, onBack: () -> Unit) {
+    val c = NabdTheme.colors
+    val context = LocalContext.current
+    var reciterOpen by remember { mutableStateOf(false) }
+    var qualityOpen by remember { mutableStateOf(false) }
+    var methodOpen by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(title = "الإعدادات", onBack = onBack)
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            GroupLabel("الاستماع")
+            NavRow("القارئ", Playback.reciter.name) { reciterOpen = !reciterOpen }
+            if (reciterOpen) {
+                Reciters.all.forEach { r ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            state.prefs.reciterId = r.id
+                            Playback.setReciter(context, r)
+                            reciterOpen = false
+                        }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            r.name,
+                            color = if (r.id == Playback.reciter.id) Pink else c.dim,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
+                Divider()
+            }
+            NavRow("جودة التحميل", state.prefs.quality) { qualityOpen = !qualityOpen }
+            if (qualityOpen) {
+                listOf("عالية", "متوسطة", "منخفضة").forEach { q ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            state.prefs.quality = q
+                            qualityOpen = false
+                        }.padding(vertical = 12.dp),
+                    ) {
+                        Text(q, color = if (q == state.prefs.quality) Pink else c.dim, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+                Divider()
+            }
+            SwitchRow("التحميل على الواي فاي", state.prefs.wifiOnly) { state.prefs.wifiOnly = it }
+
+            GroupLabel("التنبيهات")
+            SwitchRow("أذان الصلوات", state.prefs.adhanEnabled) { state.prefs.adhanEnabled = it }
+            SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) { state.prefs.adhkarNotify = it }
+            SwitchRow("اهتزاز السبحة", state.prefs.vibration) { state.prefs.vibration = it }
+
+            GroupLabel("عام")
+            NavRow("المواقيت", "طريقة الحساب: رابطة العالم الإسلامي") { methodOpen = !methodOpen }
+            if (methodOpen) {
+                Text(
+                    "طريقة الحساب تُطلب من aladhan (method=5) لمدينة القاهرة.",
+                    color = c.dim,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
+                )
+                Divider()
+            }
+            SwitchRow("المظهر الداكن", state.dark) { state.dark = it; state.prefs.dark = it }
+            NavRow("عن التطبيق", "الإصدار 1.0") {}
+            Spacer(Modifier.height(30.dp))
+        }
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text = text,
+        color = NabdTheme.colors.dim,
+        fontSize = 11.sp,
+        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun NavRow(title: String, value: String, onClick: () -> Unit) {
+    val c = NabdTheme.colors
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = c.text, fontSize = 15.sp)
+            Spacer(Modifier.weight(1f))
+            Text(value, color = c.dim, fontSize = 12.sp)
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = c.dim, modifier = Modifier.size(16.dp))
+        }
+        Divider()
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = NabdTheme.colors
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = c.text, fontSize = 15.sp)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .width(46.dp)
+                    .height(26.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) Pink else c.line)
+                    .padding(3.dp),
+                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Box(Modifier.size(20.dp).clip(CircleShape).background(if (checked) Color.White else c.dim))
+            }
+        }
+        Divider()
+    }
+}

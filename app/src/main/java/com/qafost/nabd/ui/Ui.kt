@@ -1,0 +1,231 @@
+package com.qafost.nabd.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.sin
+
+/** The Nabd mark: an audio wave leaving a pink square. */
+@Composable
+fun WaveMark(modifier: Modifier = Modifier, bar: Color = NabdTheme.colors.text, dot: Color = Pink) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val bars = listOf(0.42f, 0.62f, 0.30f, 0.52f)
+        val gap = w * 0.06f
+        val barW = (w - gap * 5) / 4.6f
+        var x = gap
+        bars.forEach { frac ->
+            val bh = h * 0.55f * frac * 1.9f
+            drawRoundRect(
+                color = bar,
+                topLeft = Offset(x, h - bh),
+                size = Size(barW, bh),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+            )
+            x += barW + gap
+        }
+        drawRoundRect(
+            color = dot,
+            topLeft = Offset(w * 0.33f, 0f),
+            size = Size(barW * 0.85f, barW * 0.85f),
+            cornerRadius = CornerRadius(barW * 0.25f, barW * 0.25f),
+        )
+    }
+}
+
+/** Waveform bars: the played part is pink, the rest is dim. */
+@Composable
+fun WaveBars(progress: Float, modifier: Modifier = Modifier, bars: Int = 30) {
+    val c = NabdTheme.colors
+    Canvas(modifier = modifier) {
+        val gap = size.width * 0.012f
+        val barW = (size.width - gap * (bars - 1)) / bars
+        val heights = FloatArray(bars) { i ->
+            val base = 0.35f + 0.55f * abs(sin(i * 1.7f)) * (0.6f + 0.4f * abs(sin(i * 0.31f)))
+            base.coerceIn(0.18f, 1f)
+        }
+        heights.forEachIndexed { i, frac ->
+            val played = (i + 0.5f) / bars <= progress
+            val bh = size.height * frac
+            drawRoundRect(
+                color = if (played) Pink else c.line,
+                topLeft = Offset(i * (barW + gap), size.height - bh),
+                size = Size(barW, bh),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+            )
+        }
+    }
+}
+
+@Composable
+fun Mono(text: String, color: Color = NabdTheme.colors.dim, size: Int = 11, weight: FontWeight = FontWeight.Normal) {
+    Text(text = text, color = color, fontFamily = Mono, fontSize = size.sp, fontWeight = weight)
+}
+
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = NabdTheme.colors.dim,
+        fontFamily = Mono,
+        fontSize = 10.sp,
+        letterSpacing = 1.6.sp,
+    )
+}
+
+@Composable
+fun NabdCard(modifier: Modifier = Modifier, border: Color? = null, content: @Composable () -> Unit) {
+    val c = NabdTheme.colors
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(c.card)
+            .border(1.dp, border ?: c.line, RoundedCornerShape(22.dp)),
+    ) { content() }
+}
+
+@Composable
+fun TopBar(
+    title: String? = null,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val c = NabdTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = c.text,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        if (title != null) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Kufi)
+                if (subtitle != null) {
+                    Text(subtitle, color = c.dim, fontSize = 11.sp, fontFamily = Kufi)
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.width(4.dp))
+        actions()
+    }
+}
+
+@Composable
+fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    val c = NabdTheme.colors
+    val icons = listOf(Icons.Rounded.GraphicEq, Icons.Rounded.MenuBook, Icons.Rounded.Schedule, Icons.Rounded.Headphones)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(50))
+            .background(c.card)
+            .border(1.dp, c.line, RoundedCornerShape(50)),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icons.forEachIndexed { i, icon ->
+            Box(
+                modifier = Modifier.weight(1f).height(64.dp).clickable { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (i == selected) Pink else c.dim,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PillTab(text: String, selected: Boolean, onClick: () -> Unit) {
+    val c = NabdTheme.colors
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) Color.Transparent else c.card)
+            .border(1.dp, if (selected) Pink else c.line, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Pink else c.dim,
+            fontSize = 13.sp,
+            fontFamily = Kufi,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+fun RoundIconButton(icon: ImageVector, size: Dp = 40.dp, tint: Color? = null, onClick: () -> Unit) {
+    val c = NabdTheme.colors
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint ?: c.text, modifier = Modifier.size(size * 0.55f))
+    }
+}
+
+@Composable
+fun Divider(modifier: Modifier = Modifier, color: Color = NabdTheme.colors.line) {
+    Box(modifier = modifier.fillMaxWidth().height(1.dp).background(color))
+}
