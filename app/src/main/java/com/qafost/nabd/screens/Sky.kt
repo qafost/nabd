@@ -92,13 +92,13 @@ private fun paintOf(sky: Sky): SkyPaint = when (sky) {
         moon = true, stars = true, silhouette = Color(0xFF0A0518),
     )
     Sky.SUNRISE -> SkyPaint(
-        top = Color(0xFFF5A06A), middle = Color(0xFFF8C08A), bottom = Color(0xFFFBE3C4),
+        top = Color(0xFFEE7F44), middle = Color(0xFFF6A96E), bottom = Color(0xFFFBD9B4),
         glow = Color(0xFFFFF0B8), glowAt = Offset(0.5f, 0.62f), glowSize = 1.05f,
         moon = false, stars = false, silhouette = Color(0xFF7C3B31), scrim = true,
     )
     Sky.DAY -> SkyPaint(
         top = Color(0xFF2C93D0), middle = Color(0xFF5FBCE6), bottom = Color(0xFFA9DCF2),
-        glow = Color(0xFFFFF6C8), glowAt = Offset(0.17f, 0.15f), glowSize = 0.40f,
+        glow = Color(0xFFFFF6C8), glowAt = Offset(0.86f, 0.31f), glowSize = 0.30f,
         moon = false, stars = false, silhouette = Color(0xFF13465F), scrim = true,
     )
     Sky.SUNSET -> SkyPaint(
@@ -108,7 +108,7 @@ private fun paintOf(sky: Sky): SkyPaint = when (sky) {
     )
     Sky.NIGHT -> SkyPaint(
         top = Color(0xFF0B1634), middle = Color(0xFF15224C), bottom = Color(0xFF243469),
-        glow = Color(0xFF6C7FD0), glowAt = Offset(0.5f, 0.30f), glowSize = 0.75f,
+        glow = Color(0xFF6C7FD0), glowAt = Offset(0.55f, 0.47f), glowSize = 0.72f,
         moon = true, stars = true, silhouette = Color(0xFF070B1C),
     )
 }
@@ -204,31 +204,31 @@ private fun DrawScope.skyline(color: Color) {
     val path = Path().apply {
         moveTo(0f, base)
         // left low roofs
-        lineTo(0f, h * 0.86f)
-        lineTo(w * 0.10f, h * 0.86f)
-        lineTo(w * 0.10f, h * 0.84f)
-        lineTo(w * 0.17f, h * 0.84f)
+        lineTo(0f, h * 0.90f)
+        lineTo(w * 0.10f, h * 0.90f)
+        lineTo(w * 0.10f, h * 0.88f)
+        lineTo(w * 0.17f, h * 0.88f)
         // minaret
-        lineTo(w * 0.17f, h * 0.70f)
-        lineTo(w * 0.185f, h * 0.665f)
-        lineTo(w * 0.20f, h * 0.70f)
-        lineTo(w * 0.20f, h * 0.84f)
+        lineTo(w * 0.17f, h * 0.78f)
+        lineTo(w * 0.185f, h * 0.745f)
+        lineTo(w * 0.20f, h * 0.78f)
+        lineTo(w * 0.20f, h * 0.88f)
         // big dome
-        lineTo(w * 0.26f, h * 0.84f)
-        cubicTo(w * 0.28f, h * 0.74f, w * 0.40f, h * 0.74f, w * 0.42f, h * 0.84f)
+        lineTo(w * 0.26f, h * 0.88f)
+        cubicTo(w * 0.28f, h * 0.81f, w * 0.40f, h * 0.81f, w * 0.42f, h * 0.88f)
         // small dome
-        lineTo(w * 0.50f, h * 0.84f)
-        cubicTo(w * 0.51f, h * 0.79f, w * 0.58f, h * 0.79f, w * 0.59f, h * 0.84f)
+        lineTo(w * 0.50f, h * 0.88f)
+        cubicTo(w * 0.51f, h * 0.855f, w * 0.58f, h * 0.855f, w * 0.59f, h * 0.88f)
         // second minaret
-        lineTo(w * 0.64f, h * 0.84f)
-        lineTo(w * 0.64f, h * 0.69f)
-        lineTo(w * 0.655f, h * 0.65f)
-        lineTo(w * 0.67f, h * 0.69f)
-        lineTo(w * 0.67f, h * 0.84f)
+        lineTo(w * 0.64f, h * 0.88f)
+        lineTo(w * 0.64f, h * 0.775f)
+        lineTo(w * 0.655f, h * 0.735f)
+        lineTo(w * 0.67f, h * 0.775f)
+        lineTo(w * 0.67f, h * 0.88f)
         // wide dome
-        lineTo(w * 0.72f, h * 0.84f)
-        cubicTo(w * 0.74f, h * 0.71f, w * 0.90f, h * 0.71f, w * 0.92f, h * 0.84f)
-        lineTo(w, h * 0.84f)
+        lineTo(w * 0.72f, h * 0.88f)
+        cubicTo(w * 0.74f, h * 0.79f, w * 0.90f, h * 0.79f, w * 0.92f, h * 0.88f)
+        lineTo(w, h * 0.88f)
         lineTo(w, base)
         close()
     }
@@ -236,14 +236,14 @@ private fun DrawScope.skyline(color: Color) {
     // a second, lighter row of roofs in front for depth
     val front = Path().apply {
         moveTo(0f, base)
-        lineTo(0f, h * 0.94f)
-        lineTo(w * 0.22f, h * 0.94f)
-        lineTo(w * 0.22f, h * 0.92f)
-        lineTo(w * 0.44f, h * 0.92f)
-        lineTo(w * 0.44f, h * 0.95f)
-        lineTo(w * 0.70f, h * 0.95f)
-        lineTo(w * 0.70f, h * 0.93f)
-        lineTo(w, h * 0.93f)
+        lineTo(0f, h * 0.96f)
+        lineTo(w * 0.22f, h * 0.96f)
+        lineTo(w * 0.22f, h * 0.945f)
+        lineTo(w * 0.44f, h * 0.945f)
+        lineTo(w * 0.44f, h * 0.97f)
+        lineTo(w * 0.70f, h * 0.97f)
+        lineTo(w * 0.70f, h * 0.955f)
+        lineTo(w, h * 0.955f)
         lineTo(w, base)
         close()
     }
@@ -298,116 +298,121 @@ fun SkyScreen(
         if (day != null && next != null) countdownText(secondsToNext(day, next)) else "--:--:--"
     }
 
-    Column(Modifier.fillMaxSize()) {
-        // ---- the sky: everything above the horizon ----
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            SkyBackdrop(sky)
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+    Box(Modifier.fillMaxSize()) {
+        // the whole screen is sky; the list floats over it on a soft scrim
+        SkyBackdrop(sky)
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                        .clickable { onOpenTimes() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
-                            .clickable { onOpenTimes() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
-                            .clickable { onOpenSettings() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "الصلاة الجاية",
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontFamily = Plex,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        (previewNextKey?.let { k -> day?.times?.firstOrNull { it.key == k }?.name })
-                            ?: next?.prayer?.name ?: "—",
-                        color = Color.White,
-                        fontFamily = Plex,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        shown,
-                        color = Color.White,
-                        fontFamily = Plex,
-                        fontSize = 50.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
                 }
                 Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                        .clickable { onOpenSettings() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "الصلاة الجاية",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontFamily = Plex,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    (previewNextKey?.let { k -> day?.times?.firstOrNull { it.key == k }?.name })
+                        ?: next?.prayer?.name ?: "—",
+                    color = Color.White,
+                    fontFamily = Plex,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    shown,
+                    color = Color.White,
+                    fontFamily = Plex,
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "اليوم · ${day?.hijri ?: ""}".arabicDigits(),
                     color = Color.White.copy(alpha = 0.85f),
                     fontFamily = Plex,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp),
                 )
             }
-        }
 
-        // ---- the list: its own sheet, so the sky stays clean above it ----
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Color(0xFF160C22))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
-                Text("القاهرة", color = Color.White.copy(alpha = 0.55f), fontFamily = Plex, fontSize = 11.sp)
-                Spacer(Modifier.weight(1f))
-                Text("المواقيت", color = Color.White.copy(alpha = 0.4f), fontFamily = Plex, fontSize = 11.sp)
-            }
-            val rows = day?.times ?: emptyList()
-            rows.forEach { prayer ->
-                val isNext = (previewNextKey ?: next?.prayer?.key) == prayer.key
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isNext) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        prayer.name,
-                        color = if (isNext) Color.White else Color.White.copy(alpha = 0.7f),
-                        fontFamily = Plex,
-                        fontSize = 15.sp,
-                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+            Spacer(Modifier.weight(1f))
+
+            // ---- the list: a see-through scrim, so the sky and the skyline stay behind it ----
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color(0xFF160C22).copy(alpha = 0.10f),
+                            0.35f to Color(0xFF160C22).copy(alpha = 0.62f),
+                            1f to Color(0xFF160C22).copy(alpha = 0.88f),
+                        ),
                     )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
+                    Text("القاهرة", color = Color.White.copy(alpha = 0.6f), fontFamily = Plex, fontSize = 11.sp)
                     Spacer(Modifier.weight(1f))
-                    if (isNext) {
-                        Icon(
-                            Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.65f),
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        formatClock(prayer.time),
-                        color = if (isNext) Color.White else Color.White.copy(alpha = 0.55f),
-                        fontFamily = Plex,
-                        fontSize = 14.sp,
-                    )
+                    Text("المواقيت", color = Color.White.copy(alpha = 0.45f), fontFamily = Plex, fontSize = 11.sp)
                 }
+                val rows = day?.times ?: emptyList()
+                rows.forEach { prayer ->
+                    val isNext = (previewNextKey ?: next?.prayer?.key) == prayer.key
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isNext) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            prayer.name,
+                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.72f),
+                            fontFamily = Plex,
+                            fontSize = 15.sp,
+                            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (isNext) {
+                            Icon(
+                                Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.65f),
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            formatClock(prayer.time),
+                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.6f),
+                            fontFamily = Plex,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
             }
         }
     }

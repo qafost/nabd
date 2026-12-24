@@ -88,6 +88,9 @@ class HomeShotTest {
     @Test
     fun skySunset() = skyShot("shot-sky-sunset.png", com.qafost.nabd.screens.Sky.SUNSET, "٢١:٢٥:٤٤", "maghrib")
 
+    @Test
+    fun skyNight() = skyShot("shot-sky-night.png", com.qafost.nabd.screens.Sky.NIGHT, "٢٣:١٠:٠٥", "isha")
+
     private fun skyShot(name: String, sky: com.qafost.nabd.screens.Sky, countdown: String, nextKey: String) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val state = seeded(activity)
