@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.qafost.nabd.ui.NabdTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +109,47 @@ class HomeShotTest {
             }
         }
         capture(activity, view, "shot-home-sky.png")
+    }
+
+    @Test
+    fun pillA() = pillShot("shot-pill-a.png", com.qafost.nabd.screens.PillStyle.A)
+
+    @Test
+    fun pillB() = pillShot("shot-pill-b.png", com.qafost.nabd.screens.PillStyle.B)
+
+    @Test
+    fun pillC() = pillShot("shot-pill-c.png", com.qafost.nabd.screens.PillStyle.C)
+
+    /** The same عصر screen with each candidate for the floating tab bar, on the frosted list. */
+    private fun pillShot(name: String, style: com.qafost.nabd.screens.PillStyle) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            com.qafost.nabd.screens.SkyScreen(
+                                state,
+                                onOpenSettings = {},
+                                onOpenTimes = {},
+                                previewSky = com.qafost.nabd.screens.Sky.DAY,
+                                previewCountdown = "١٧:٢٥:٤٤",
+                                previewNextKey = "asr",
+                                bottomInset = 92.dp,
+                            )
+                            com.qafost.nabd.screens.BottomPill(
+                                selected = 0,
+                                onSelect = {},
+                                style = style,
+                                modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        capture(activity, view, name)
     }
 
     private fun skyShot(name: String, sky: com.qafost.nabd.screens.Sky, countdown: String, nextKey: String) {

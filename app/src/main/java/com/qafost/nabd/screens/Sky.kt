@@ -4,6 +4,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -285,6 +293,7 @@ fun SkyScreen(
     previewSky: Sky? = null,
     previewCountdown: String? = null,
     previewNextKey: String? = null,
+    bottomInset: Dp = 14.dp,
 ) {
     val day = state.prayer
     val next = day?.next()
@@ -301,9 +310,13 @@ fun SkyScreen(
         tick.let { }
         if (day != null && next != null) countdownText(secondsToNext(day, next)) else "--:--:--"
     }
+    var sheetHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
 
-    Box(Modifier.fillMaxSize()) {
-        // the whole screen is sky; the list floats over it on a soft scrim
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val totalW = maxWidth
+        val totalH = maxHeight
+        // the whole screen is sky; the list floats over it on frosted glass
         SkyBackdrop(sky)
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -363,65 +376,79 @@ fun SkyScreen(
 
             Spacer(Modifier.weight(1f))
 
-            // ---- the list: a see-through scrim, so the sky and the skyline stay behind it ----
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color(0xFF160C22).copy(alpha = 0.10f),
-                            0.35f to Color(0xFF160C22).copy(alpha = 0.62f),
-                            1f to Color(0xFF160C22).copy(alpha = 0.88f),
+            // ---- the list: frosted glass, so the times stay sharp and the mosque stays behind ----
+            Box(Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height }) {
+                Box(
+                    Modifier.matchParentSize()
+                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                ) {
+                    // the same sky, blurred, drawn at full size so the visible slice is what is
+                    // really behind this box — not a stretched copy
+                    Box(
+                        Modifier
+                            .requiredSize(totalW, totalH)
+                            .offset(y = -(totalH - with(density) { sheetHeight.toDp() }))
+                            .blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded),
+                    ) {
+                        SkyBackdrop(sky)
+                    }
+                    Box(
+                        Modifier.matchParentSize().background(
+                            Brush.verticalGradient(
+                                0f to Color(0xFF120A1E).copy(alpha = 0.55f),
+                                0.45f to Color(0xFF120A1E).copy(alpha = 0.74f),
+                                1f to Color(0xFF120A1E).copy(alpha = 0.90f),
+                            ),
                         ),
                     )
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
-                    Text("القاهرة", color = Color.White.copy(alpha = 0.6f), fontFamily = Plex, fontSize = 11.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("المواقيت", color = Color.White.copy(alpha = 0.45f), fontFamily = Plex, fontSize = 11.sp)
                 }
-                val rows = day?.times ?: emptyList()
-                rows.forEach { prayer ->
-                    val isNext = (previewNextKey ?: next?.prayer?.key) == prayer.key
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isNext) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            prayer.name,
-                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.72f),
-                            fontFamily = Plex,
-                            fontSize = 15.sp,
-                            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
+                        Text("القاهرة", color = Color.White.copy(alpha = 0.6f), fontFamily = Plex, fontSize = 11.sp)
                         Spacer(Modifier.weight(1f))
-                        if (isNext) {
-                            Icon(
-                                Icons.Rounded.NotificationsActive,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.65f),
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        // Large enough and spaced out that ٥ can never be read as ٠ at a glance.
-                        Text(
-                            formatClock(prayer.time),
-                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.88f),
-                            fontFamily = Naskh,
-                            fontSize = 19.sp,
-                            fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
-                            letterSpacing = 1.5.sp,
-                        )
+                        Text("المواقيت", color = Color.White.copy(alpha = 0.45f), fontFamily = Plex, fontSize = 11.sp)
                     }
+                    val rows = day?.times ?: emptyList()
+                    rows.forEach { prayer ->
+                        val isNext = (previewNextKey ?: next?.prayer?.key) == prayer.key
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isNext) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                prayer.name,
+                                color = if (isNext) Color.White else Color.White.copy(alpha = 0.72f),
+                                fontFamily = Plex,
+                                fontSize = 15.sp,
+                                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (isNext) {
+                                Icon(
+                                    Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            // Large enough and spaced out that ٥ can never be read as ٠ at a glance.
+                            Text(
+                                formatClock(prayer.time),
+                                color = if (isNext) Color.White else Color.White.copy(alpha = 0.88f),
+                                fontFamily = Naskh,
+                                fontSize = 19.sp,
+                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
+                                letterSpacing = 1.5.sp,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(bottomInset))
                 }
-                Spacer(Modifier.height(14.dp))
             }
         }
     }
