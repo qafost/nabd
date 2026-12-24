@@ -123,7 +123,7 @@ class AppState(context: Context) {
 }
 
 @Composable
-fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}) {
+fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: String? = null) {
     val prefs = remember { Prefs(context) }
     val systemDark = isSystemInDarkTheme()
     var themeMode by remember { mutableStateOf(prefs.themeMode) }
@@ -189,7 +189,7 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}) {
                                 alpha = (e / 0.62f).pow(0.8f).coerceIn(0f, 1f)
                             },
                     ) {
-                        AppContent(s, onThemeMode = { themeMode = it })
+                        AppContent(s, onThemeMode = { themeMode = it }, openAdhan = openAdhan)
                         if (!voiceAsked) {
                             VoiceAskScreen(s.prefs) { voiceAsked = true }
                         }
@@ -396,9 +396,13 @@ internal fun SplashView(
 }
 
 @Composable
-private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
+internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdhan: String? = null) {
     var tab by remember { mutableStateOf(0) }
-    var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    // The adhan notification opens the app straight onto the adhan screen for that prayer.
+    var route by remember { mutableStateOf<Route>(if (openAdhan != null) Route.Athan(openAdhan) else Route.Tabs) }
+    LaunchedEffect(openAdhan) { if (openAdhan != null) route = Route.Athan(openAdhan) }
+    // The sky screen runs edge to edge, under the status bar; every other screen keeps its inset.
+    val skyHome = route is Route.Tabs && tab == 0
     val activity = LocalContext.current as? android.app.Activity
     val appContext = LocalContext.current.applicationContext
 
@@ -424,16 +428,14 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
     LaunchedEffect(guideKey) { Voice.explain(guideContext, state.prefs, guideKey) }
 
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().then(if (skyHome) Modifier else Modifier.statusBarsPadding())) {
             com.qafost.nabd.updates.UpdateBanner()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
-                        0 -> DayScreen(
+                        0 -> com.qafost.nabd.screens.SkyScreen(
                             state,
-                            onOpenAdhkar = { route = Route.Adhkar },
-                            onOpenIqama = { route = Route.Iqama },
-                            onOpenReader = { route = Route.Reader(it) },
+                            onOpenSettings = { route = Route.Settings },
                             onOpenTimes = { route = Route.Times },
                         )
                         1 -> LibraryScreen(

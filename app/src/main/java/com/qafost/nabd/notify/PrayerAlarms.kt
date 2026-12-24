@@ -17,7 +17,7 @@ import com.qafost.nabd.data.Prefs
 import java.util.Calendar
 
 /**
- * One exact alarm per prayer time, plus one ten minutes before Fajr and Isha. Every alarm is
+ * One exact alarm per prayer time, plus one five minutes before each of them. Every alarm is
  * armed for today and for the same clock time tomorrow, and each alarm that fires arms itself
  * again a day later, so the call to prayer keeps coming on a phone that is never opened.
  */
@@ -25,7 +25,7 @@ object PrayerAlarms {
     const val CHANNEL = "adhan"
     const val CHANNEL_PRE = "adhan_pre"
     const val CHANNEL_PLAY = "adhan_play"
-    const val PRE_MS = 10L * 60L * 1000L
+    const val PRE_MS = 5L * 60L * 1000L
     const val DAY_MS = 24L * 60L * 60L * 1000L
     const val KIND_ADHAN = "adhan"
     const val KIND_PRE = "pre"
@@ -43,7 +43,7 @@ object PrayerAlarms {
         if (manager.getNotificationChannel(CHANNEL_PRE) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_PRE, "قبل الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "تنبيه عشر دقايق قبل الفجر والعشاء"
+                    description = "تنبيه خمس دقايق قبل الأذان"
                 },
             )
         }
@@ -76,8 +76,9 @@ object PrayerAlarms {
     fun requestCode(key: String, kind: String, dayOffset: Int): Int =
         31 * (31 * key.hashCode() + kind.hashCode()) + dayOffset
 
+    /** Every prayer that has an adhan gets the five-minute warning; sunrise has none. */
     fun wantsPreAlert(key: String, preAlert: Boolean): Boolean =
-        preAlert && (key == "fajr" || key == "isha")
+        preAlert && key != "sunrise"
 
     /** The day we armed, kept on disk so a reboot can arm it again without the network. */
     fun saveTimes(context: Context, day: PrayerDay) {
@@ -202,8 +203,8 @@ class PrayerReceiver : BroadcastReceiver() {
                 context,
                 id = 1000 + PrayerAlarms.requestCode(key, kind, 0),
                 channel = PrayerAlarms.CHANNEL_PRE,
-                title = "قبل أذان $name بـ١٠ دقايق",
-                text = "الأذان $time — جهّز نفسك",
+                title = "قبل أذان $name بـ٥ دقايق",
+                text = "الأذان $time — فاضل ٥ دقايق، جهّز نفسك",
             )
             return
         }
@@ -216,9 +217,10 @@ class PrayerReceiver : BroadcastReceiver() {
                 channel = PrayerAlarms.CHANNEL,
                 title = "الأذان · $name",
                 text = "حان الآن وقت صلاة $name — $time",
+                openAdhan = key,
             )
         } else {
-            AdhanService.start(context, name, time, sound)
+            AdhanService.start(context, name, time, sound, key)
         }
     }
 }
@@ -237,21 +239,39 @@ class BootReceiver : BroadcastReceiver() {
 
 /** Small shared helper for the adhan and pre-adhan notifications. */
 object Notices {
-    fun show(context: Context, id: Int, channel: String, title: String, text: String) {
+    /**
+     * [openAdhan] is the prayer key when this notice is the call itself: the notification then
+     * carries a full-screen intent, so the phone wakes and نبض opens on its own at adhan time,
+     * even from the lock screen.
+     */
+    fun show(
+        context: Context,
+        id: Int,
+        channel: String,
+        title: String,
+        text: String,
+        openAdhan: String? = null,
+    ) {
+        val target = Intent(context, MainActivity::class.java).apply {
+            if (openAdhan != null) putExtra(MainActivity.EXTRA_OPEN_ADHAN, openAdhan)
+        }
         val open = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java),
+            if (openAdhan == null) 0 else 7,
+            target,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(if (openAdhan == null) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(open)
-            .build()
+        if (openAdhan != null) builder.setFullScreenIntent(open, true)
+        val notification = builder.build()
         runCatching {
             context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
         }

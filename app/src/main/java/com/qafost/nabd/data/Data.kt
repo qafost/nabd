@@ -370,7 +370,7 @@ class Prefs(context: Context) {
         get() = sp.getString("adhan_sound", "1") ?: "1"
         set(v) { sp.edit().putString("adhan_sound", v).commit(); saved() }
 
-    /** Ten-minute warning before Fajr and Isha. */
+    /** Five-minute warning before every adhan. */
     var adhanPre: Boolean
         get() = sp.getBoolean("adhan_pre", true)
         set(v) { sp.edit().putBoolean("adhan_pre", v).commit(); saved() }

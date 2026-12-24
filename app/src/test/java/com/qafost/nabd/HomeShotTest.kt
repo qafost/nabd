@@ -91,6 +91,25 @@ class HomeShotTest {
     @Test
     fun skyNight() = skyShot("shot-sky-night.png", com.qafost.nabd.screens.Sky.NIGHT, "٢٣:١٠:٠٥", "isha")
 
+    @Test
+    fun theAppStartsOnTheSky() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        state.prefs.voiceOn = false
+        state.prefs.tourDone = true
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        // The real start screen, wired as the app opens it: no preview constants.
+                        AppContent(state, onThemeMode = {})
+                    }
+                }
+            }
+        }
+        capture(activity, view, "shot-home-sky.png")
+    }
+
     private fun skyShot(name: String, sky: com.qafost.nabd.screens.Sky, countdown: String, nextKey: String) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val state = seeded(activity)

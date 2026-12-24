@@ -42,6 +42,7 @@ import com.qafost.nabd.AppState
 import com.qafost.nabd.BuildConfig
 import com.qafost.nabd.data.Reciters
 import com.qafost.nabd.notify.AdhkarNotifications
+import com.qafost.nabd.notify.PrayerAlarms
 import com.qafost.nabd.updates.Updates
 import com.qafost.nabd.player.Playback
 import com.qafost.nabd.player.Voice
@@ -151,6 +152,33 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
 
             GroupLabel("التنبيهات")
             SwitchRow("أذان الصلوات", state.prefs.adhanEnabled) { state.prefs.adhanEnabled = it }
+            SwitchRow("تنبيه قبل الأذان بخمس دقايق", state.prefs.adhanPre) {
+                state.prefs.adhanPre = it
+                state.prayer?.let { day -> PrayerAlarms.reschedule(context, day, state.prefs) }
+            }
+            // Android 14+ lets the user refuse the full-screen adhan; this opens that switch.
+            if (android.os.Build.VERSION.SDK_INT >= 34 &&
+                !context.getSystemService(android.app.NotificationManager::class.java)
+                    .canUseFullScreenIntent()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+                                    android.net.Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                        }
+                    }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("التطبيق مش مسموحله يفتح نفسه وقت الأذان", color = Pink, fontSize = 14.sp)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = Pink)
+                }
+            }
             SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) {
                 state.prefs.adhkarNotify = it
                 AdhkarNotifications.schedule(context, it)

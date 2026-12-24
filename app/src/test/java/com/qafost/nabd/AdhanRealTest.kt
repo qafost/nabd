@@ -71,13 +71,13 @@ class AdhanRealTest {
     }
 
     @Test
-    fun fajrAlsoGetsTheTenMinuteWarning() {
+    fun everyPrayerAlsoGetsTheFiveMinuteWarning() {
         val at = inMinutes(90)
         val manager = context.getSystemService(AlarmManager::class.java)
         PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", at, true)), setOf("fajr"), preAlert = true)
         val expected = PrayerAlarms.atMillis(Calendar.getInstance(), at, 0) - PrayerAlarms.PRE_MS
         assertTrue(
-            "the warning should sit ten minutes before $at",
+            "the warning should sit five minutes before $at",
             Shadows.shadowOf(manager).scheduledAlarms.any { kotlin.math.abs(it.triggerAtTime - expected) < 1000 },
         )
     }

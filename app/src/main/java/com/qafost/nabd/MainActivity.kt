@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.qafost.nabd.data.Prefs
@@ -18,6 +19,26 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    /** Which prayer the adhan notification opened the app for, if any. */
+    private val adhanOpen = mutableStateOf<String?>(null)
+
+    /**
+     * The adhan must be seen, not only heard: the activity wakes the phone and shows itself over
+     * the lock screen when it is opened by the prayer alarm.
+     */
+    private fun wakeUp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
+    }
+
     /** White bar icons on the dark theme, dark icons on the light one; the bars stay transparent. */
     private fun setBarIcons(dark: Boolean) {
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -28,6 +49,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Hand the splash over immediately: nothing is read from disk or the network before the first frame.
         Startup.begin()
+        adhanOpen.value = intent?.getStringExtra(EXTRA_OPEN_ADHAN)
+        if (adhanOpen.value != null) wakeUp()
         installSplashScreen()
         super.onCreate(savedInstanceState)
         Startup.mark("onCreate")
@@ -50,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        setContent { NabdRoot(this, onTheme = { dark -> setBarIcons(dark) }) }
+        setContent { NabdRoot(this, onTheme = { dark -> setBarIcons(dark) }, openAdhan = adhanOpen.value) }
         Startup.mark("setContent called")
 
         // Everything that is not needed for the first frame happens after it.
@@ -61,5 +84,18 @@ class MainActivity : ComponentActivity() {
             runCatching { UpdateWorker.schedule(applicationContext) }
             runCatching { UpdateCenter.check(applicationContext) }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val key = intent.getStringExtra(EXTRA_OPEN_ADHAN) ?: return
+        wakeUp()
+        adhanOpen.value = key
+    }
+
+    companion object {
+        /** Set on the intent the adhan notification opens the app with; the value is the prayer key. */
+        const val EXTRA_OPEN_ADHAN = "nabd_open_adhan"
     }
 }

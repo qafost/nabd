@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,12 +39,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafost.nabd.AppState
 import com.qafost.nabd.data.NextPrayer
 import com.qafost.nabd.data.PrayerDay
+import com.qafost.nabd.ui.Naskh
 import com.qafost.nabd.ui.Plex
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -88,27 +92,27 @@ private data class SkyPaint(
 private fun paintOf(sky: Sky): SkyPaint = when (sky) {
     Sky.FAJR -> SkyPaint(
         top = Color(0xFF1B0F38), middle = Color(0xFF35205F), bottom = Color(0xFF55357C),
-        glow = Color(0xFF8E5FC0), glowAt = Offset(0.5f, 0.55f), glowSize = 0.85f,
+        glow = Color(0xFF8E5FC0), glowAt = Offset(0.66f, 0.42f), glowSize = 0.62f,
         moon = true, stars = true, silhouette = Color(0xFF0A0518),
     )
     Sky.SUNRISE -> SkyPaint(
         top = Color(0xFFEE7F44), middle = Color(0xFFF6A96E), bottom = Color(0xFFFBD9B4),
-        glow = Color(0xFFFFF0B8), glowAt = Offset(0.5f, 0.62f), glowSize = 1.05f,
+        glow = Color(0xFFFFF0B8), glowAt = Offset(0.50f, 0.42f), glowSize = 0.90f,
         moon = false, stars = false, silhouette = Color(0xFF7C3B31), scrim = true,
     )
     Sky.DAY -> SkyPaint(
         top = Color(0xFF2C93D0), middle = Color(0xFF5FBCE6), bottom = Color(0xFFA9DCF2),
-        glow = Color(0xFFFFF6C8), glowAt = Offset(0.86f, 0.31f), glowSize = 0.30f,
+        glow = Color(0xFFFFF6C8), glowAt = Offset(0.84f, 0.155f), glowSize = 0.24f,
         moon = false, stars = false, silhouette = Color(0xFF13465F), scrim = true,
     )
     Sky.SUNSET -> SkyPaint(
         top = Color(0xFFD94E7C), middle = Color(0xFF9C4183), bottom = Color(0xFF4E3277),
-        glow = Color(0xFFFFC46B), glowAt = Offset(0.5f, 0.60f), glowSize = 0.95f,
+        glow = Color(0xFFFFC46B), glowAt = Offset(0.50f, 0.42f), glowSize = 0.85f,
         moon = false, stars = false, silhouette = Color(0xFF2A1030),
     )
     Sky.NIGHT -> SkyPaint(
         top = Color(0xFF0B1634), middle = Color(0xFF15224C), bottom = Color(0xFF243469),
-        glow = Color(0xFF6C7FD0), glowAt = Offset(0.55f, 0.47f), glowSize = 0.72f,
+        glow = Color(0xFF6C7FD0), glowAt = Offset(0.66f, 0.42f), glowSize = 0.60f,
         moon = true, stars = true, silhouette = Color(0xFF070B1C),
     )
 }
@@ -303,7 +307,7 @@ fun SkyScreen(
         SkyBackdrop(sky)
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -339,12 +343,14 @@ fun SkyScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(6.dp))
+                // Forced left-to-right: HH:MM:SS must read hours, minutes, seconds, never reversed.
                 Text(
                     shown,
                     color = Color.White,
-                    fontFamily = Plex,
-                    fontSize = 46.sp,
+                    fontFamily = Naskh,
+                    fontSize = 52.sp,
                     fontWeight = FontWeight.Bold,
+                    style = TextStyle(textDirection = TextDirection.Ltr),
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -384,7 +390,7 @@ fun SkyScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (isNext) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -404,11 +410,14 @@ fun SkyScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
+                        // Large enough and spaced out that ٥ can never be read as ٠ at a glance.
                         Text(
                             formatClock(prayer.time),
-                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.6f),
-                            fontFamily = Plex,
-                            fontSize = 14.sp,
+                            color = if (isNext) Color.White else Color.White.copy(alpha = 0.88f),
+                            fontFamily = Naskh,
+                            fontSize = 19.sp,
+                            fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
+                            letterSpacing = 1.5.sp,
                         )
                     }
                 }

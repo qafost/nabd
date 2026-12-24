@@ -35,7 +35,8 @@ class AdhanService : Service() {
         val name = intent?.getStringExtra(EXTRA_NAME) ?: "الصلاة"
         val time = intent?.getStringExtra(EXTRA_TIME) ?: ""
         val sound = intent?.getStringExtra(EXTRA_SOUND) ?: "1"
-        startForeground(NOTIFICATION_ID, notification(name, time))
+        val key = intent?.getStringExtra(EXTRA_KEY) ?: ""
+        startForeground(NOTIFICATION_ID, notification(name, time, key))
         play(sound)
         return START_NOT_STICKY
     }
@@ -85,11 +86,16 @@ class AdhanService : Service() {
         focus = null
     }
 
-    private fun notification(name: String, time: String): Notification {
+    /**
+     * The playing notification carries a full-screen intent: the phone wakes, the screen turns on
+     * and نبض opens on the adhan screen by itself, over the lock screen — the call must be seen,
+     * not only heard.
+     */
+    internal fun notification(name: String, time: String, key: String = ""): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_ADHAN, key),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
@@ -104,7 +110,10 @@ class AdhanService : Service() {
             .setContentText(if (time.isBlank()) "حان الآن وقت الصلاة" else "حان الآن وقت صلاة $name — $time")
             .setOngoing(true)
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
+            .setFullScreenIntent(open, true)
             .addAction(0, "إيقاف الأذان", stop)
             .build()
     }
@@ -114,6 +123,7 @@ class AdhanService : Service() {
         const val EXTRA_NAME = "name"
         const val EXTRA_TIME = "time"
         const val EXTRA_SOUND = "sound"
+        const val EXTRA_KEY = "key"
         private const val NOTIFICATION_ID = 4242
 
         /** Stop the adhan from anywhere in the app (the athan screen's «إيقاف الأذان»). */
@@ -126,11 +136,12 @@ class AdhanService : Service() {
         }
 
         /** Start playback; if Android refuses a background start, fall back to a notification. */
-        fun start(context: Context, name: String, time: String, sound: String) {
+        fun start(context: Context, name: String, time: String, sound: String, key: String = "") {
             val intent = Intent(context, AdhanService::class.java).apply {
                 putExtra(EXTRA_NAME, name)
                 putExtra(EXTRA_TIME, time)
                 putExtra(EXTRA_SOUND, sound)
+                putExtra(EXTRA_KEY, key)
             }
             val started = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

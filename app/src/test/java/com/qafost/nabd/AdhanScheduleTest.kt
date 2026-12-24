@@ -33,20 +33,21 @@ class AdhanScheduleTest {
     }
 
     @Test
-    fun theWarningIsTenMinutesBefore() {
+    fun theWarningIsFiveMinutesBefore() {
         val now = at(2026, 12, 23, 1, 0)
         val fajr = PrayerAlarms.atMillis(now, "05:14", 0)
-        assertEquals(600_000L, PrayerAlarms.PRE_MS)
-        assertEquals(fajr - 600_000L, fajr - PrayerAlarms.PRE_MS)
+        assertEquals(300_000L, PrayerAlarms.PRE_MS)
+        assertEquals(5, PrayerAlarms.PRE_MS / 60_000L)
+        assertEquals(fajr - 300_000L, fajr - PrayerAlarms.PRE_MS)
     }
 
     @Test
-    fun onlyFajrAndIshaGetAWarning() {
-        assertTrue(PrayerAlarms.wantsPreAlert("fajr", true))
-        assertTrue(PrayerAlarms.wantsPreAlert("isha", true))
-        assertFalse(PrayerAlarms.wantsPreAlert("dhuhr", true))
-        assertFalse(PrayerAlarms.wantsPreAlert("maghrib", true))
-        assertFalse(PrayerAlarms.wantsPreAlert("fajr", false))
+    fun everyPrayerGetsAWarningButSunriseDoesNot() {
+        listOf("fajr", "dhuhr", "asr", "maghrib", "isha").forEach { key ->
+            assertTrue("$key needs the five-minute warning", PrayerAlarms.wantsPreAlert(key, true))
+        }
+        assertFalse("sunrise has no adhan", PrayerAlarms.wantsPreAlert("sunrise", true))
+        assertFalse("off means off", PrayerAlarms.wantsPreAlert("fajr", false))
     }
 
     @Test
