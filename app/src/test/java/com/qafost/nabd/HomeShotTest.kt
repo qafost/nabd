@@ -76,6 +76,40 @@ class HomeShotTest {
         capture(activity, view, "shot-reader.png")
     }
 
+    @Test
+    fun skyFajr() = skyShot("shot-sky-fajr.png", com.qafost.nabd.screens.Sky.FAJR, "١٠:٢٥:٤٤", "fajr")
+
+    @Test
+    fun skySunrise() = skyShot("shot-sky-sunrise.png", com.qafost.nabd.screens.Sky.SUNRISE, "١٢:٢٥:٤٤", "sunrise")
+
+    @Test
+    fun skyDay() = skyShot("shot-sky-day.png", com.qafost.nabd.screens.Sky.DAY, "١٧:٢٥:٤٤", "asr")
+
+    @Test
+    fun skySunset() = skyShot("shot-sky-sunset.png", com.qafost.nabd.screens.Sky.SUNSET, "٢١:٢٥:٤٤", "maghrib")
+
+    private fun skyShot(name: String, sky: com.qafost.nabd.screens.Sky, countdown: String, nextKey: String) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        com.qafost.nabd.screens.SkyScreen(
+                            state,
+                            onOpenSettings = {},
+                            onOpenTimes = {},
+                            previewSky = sky,
+                            previewCountdown = countdown,
+                            previewNextKey = nextKey,
+                        )
+                    }
+                }
+            }
+        }
+        capture(activity, view, name)
+    }
+
     private fun seeded(activity: ComponentActivity): AppState {
         val state = AppState(activity.applicationContext)
         state.prayer = com.qafost.nabd.data.PrayerDay(
