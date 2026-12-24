@@ -12,49 +12,171 @@ import androidx.core.app.NotificationCompat
 import com.qafost.nabd.MainActivity
 import com.qafost.nabd.R
 import com.qafost.nabd.data.PrayerDay
+import com.qafost.nabd.data.PrayerTime
+import com.qafost.nabd.data.Prefs
 import java.util.Calendar
 
-/** One alarm per prayer time, a notification with the phone's notification sound when it fires. */
+/**
+ * One exact alarm per prayer time, plus one ten minutes before Fajr and Isha. Every alarm is
+ * armed for today and for the same clock time tomorrow, and each alarm that fires arms itself
+ * again a day later, so the call to prayer keeps coming on a phone that is never opened.
+ */
 object PrayerAlarms {
-    private const val CHANNEL = "adhan"
+    const val CHANNEL = "adhan"
+    const val CHANNEL_PRE = "adhan_pre"
+    const val CHANNEL_PLAY = "adhan_play"
+    const val PRE_MS = 10L * 60L * 1000L
+    const val DAY_MS = 24L * 60L * 60L * 1000L
+    const val KIND_ADHAN = "adhan"
+    const val KIND_PRE = "pre"
 
-    fun channel(context: Context) {
+    fun channels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL) == null) {
-            val channel = NotificationChannel(CHANNEL, "الأذان", NotificationManager.IMPORTANCE_HIGH)
-            channel.description = "تنبيه وقت الصلاة"
-            manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, "الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "تنبيه وقت الصلاة"
+                },
+            )
+        }
+        if (manager.getNotificationChannel(CHANNEL_PRE) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_PRE, "قبل الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "تنبيه عشر دقايق قبل الفجر والعشاء"
+                },
+            )
+        }
+        if (manager.getNotificationChannel(CHANNEL_PLAY) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_PLAY, "تشغيل الأذان", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "الشريط اللي بيشتغل مع صوت الأذان"
+                    setSound(null, null)
+                },
+            )
         }
     }
 
-    fun schedule(context: Context, day: PrayerDay, enabled: Set<String>) {
-        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+    /** [time] as wall clock on the day of [now], moved [dayOffset] days forward. */
+    fun atMillis(now: Calendar, time: String, dayOffset: Int): Long {
+        val parts = time.split(":")
+        if (parts.size < 2) return 0L
+        val hour = parts[0].toIntOrNull() ?: return 0L
+        val minute = parts[1].toIntOrNull() ?: return 0L
+        val cal = now.clone() as Calendar
+        cal.add(Calendar.DAY_OF_YEAR, dayOffset)
+        cal.set(Calendar.HOUR_OF_DAY, hour)
+        cal.set(Calendar.MINUTE, minute)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    /** Stable per prayer, kind and day slot, so re-scheduling replaces an alarm instead of stacking. */
+    fun requestCode(key: String, kind: String, dayOffset: Int): Int =
+        31 * (31 * key.hashCode() + kind.hashCode()) + dayOffset
+
+    fun wantsPreAlert(key: String, preAlert: Boolean): Boolean =
+        preAlert && (key == "fajr" || key == "isha")
+
+    /** The day we armed, kept on disk so a reboot can arm it again without the network. */
+    fun saveTimes(context: Context, day: PrayerDay) {
+        val line = day.times.joinToString("|") { "${it.key},${it.name},${it.time},${it.adhan}" }
+        context.getSharedPreferences("nabd_alarms", Context.MODE_PRIVATE)
+            .edit().putString("times", line).commit()
+    }
+
+    fun savedDay(context: Context): PrayerDay? {
+        val line = context.getSharedPreferences("nabd_alarms", Context.MODE_PRIVATE)
+            .getString("times", null) ?: return null
+        val times = line.split("|").mapNotNull { part ->
+            val bits = part.split(",")
+            if (bits.size < 4) return@mapNotNull null
+            PrayerTime(bits[0], bits[1], bits[2], bits[3].toBoolean())
+        }
+        if (times.isEmpty()) return null
+        return PrayerDay(times, "", "", 0.0, 0.0)
+    }
+
+    fun schedule(context: Context, day: PrayerDay, enabled: Set<String>, preAlert: Boolean) {
+        channels(context)
+        saveTimes(context, day)
+        val now = Calendar.getInstance()
+        val current = System.currentTimeMillis()
         day.times.filter { it.key != "sunrise" && enabled.contains(it.key) }.forEach { prayer ->
-            val parts = prayer.time.split(":")
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, parts[0].toInt())
-                set(Calendar.MINUTE, parts[1].toInt())
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
+            for (dayOffset in 0..1) {
+                val at = atMillis(now, prayer.time, dayOffset)
+                if (at > current) {
+                    arm(context, prayer.key, prayer.name, prayer.time, KIND_ADHAN, dayOffset, at)
+                }
+                if (wantsPreAlert(prayer.key, preAlert)) {
+                    val pre = at - PRE_MS
+                    if (pre > current) {
+                        arm(context, prayer.key, prayer.name, prayer.time, KIND_PRE, dayOffset, pre)
+                    }
+                }
             }
-            if (cal.timeInMillis <= System.currentTimeMillis()) return@forEach
-            val intent = Intent(context, PrayerReceiver::class.java).apply {
-                putExtra("name", prayer.name)
-                putExtra("time", prayer.time)
-                putExtra("key", prayer.key)
+        }
+    }
+
+    /** Arm everything the current settings ask for, or clear it all when the adhan is off. */
+    fun reschedule(context: Context, day: PrayerDay?, prefs: Prefs) {
+        if (day == null) return
+        if (!prefs.adhanEnabled) {
+            cancelAll(context)
+            return
+        }
+        val enabled = day.times.filter { prefs.adhanOn(it.key) }.map { it.key }.toSet()
+        schedule(context, day, enabled, prefs.adhanPre)
+    }
+
+    fun cancelAll(context: Context) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha").forEach { key ->
+            listOf(KIND_ADHAN, KIND_PRE).forEach { kind ->
+                for (dayOffset in 0..1) {
+                    val intent = Intent(context, PrayerReceiver::class.java)
+                    val pending = PendingIntent.getBroadcast(
+                        context,
+                        requestCode(key, kind, dayOffset),
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    runCatching { manager.cancel(pending) }
+                    runCatching { pending.cancel() }
+                }
             }
-            val pending = PendingIntent.getBroadcast(
-                context,
-                prayer.key.hashCode(),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        }
+    }
+
+    fun arm(
+        context: Context,
+        key: String,
+        name: String,
+        time: String,
+        kind: String,
+        dayOffset: Int,
+        atMillis: Long,
+    ) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        val intent = Intent(context, PrayerReceiver::class.java).apply {
+            putExtra("key", key)
+            putExtra("name", name)
+            putExtra("time", time)
+            putExtra("kind", kind)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            requestCode(key, kind, dayOffset),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
+        runCatching {
             if (exact) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending)
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending)
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             }
         }
     }
@@ -63,23 +185,75 @@ object PrayerAlarms {
 class PrayerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val name = intent.getStringExtra("name") ?: return
+        val key = intent.getStringExtra("key") ?: return
         val time = intent.getStringExtra("time") ?: ""
-        PrayerAlarms.channel(context)
+        val kind = intent.getStringExtra("kind") ?: PrayerAlarms.KIND_ADHAN
+        PrayerAlarms.channels(context)
+        val prefs = runCatching { Prefs(context) }.getOrNull()
+
+        // Chain: the same alarm again a day later, so a phone that is never opened keeps calling.
+        val next = PrayerAlarms.atMillis(Calendar.getInstance(), time, 1)
+        if (next > System.currentTimeMillis()) {
+            PrayerAlarms.arm(context, key, name, time, kind, 1, next)
+        }
+
+        if (kind == PrayerAlarms.KIND_PRE) {
+            Notices.show(
+                context,
+                id = 1000 + PrayerAlarms.requestCode(key, kind, 0),
+                channel = PrayerAlarms.CHANNEL_PRE,
+                title = "قبل أذان $name بـ١٠ دقايق",
+                text = "الأذان $time — جهّز نفسك",
+            )
+            return
+        }
+
+        val sound = prefs?.adhanSound ?: "1"
+        if (sound == "off") {
+            Notices.show(
+                context,
+                id = 2000 + PrayerAlarms.requestCode(key, kind, 0),
+                channel = PrayerAlarms.CHANNEL,
+                title = "الأذان · $name",
+                text = "حان الآن وقت صلاة $name — $time",
+            )
+        } else {
+            AdhanService.start(context, name, time, sound)
+        }
+    }
+}
+
+/** After a reboot or an update the alarms are gone, so put them back from the saved day. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val prefs = runCatching { Prefs(context) }.getOrNull() ?: return
+        if (!prefs.adhanEnabled) return
+        val day = PrayerAlarms.savedDay(context) ?: return
+        PrayerAlarms.reschedule(context, day, prefs)
+    }
+}
+
+/** Small shared helper for the adhan and pre-adhan notifications. */
+object Notices {
+    fun show(context: Context, id: Int, channel: String, title: String, text: String) {
         val open = PendingIntent.getActivity(
             context,
             0,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, "adhan")
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_adhan)
-            .setContentTitle("الأذان · $name")
-            .setContentText("حان الآن وقت صلاة $name — $time")
+            .setContentTitle(title)
+            .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager?.notify(name.hashCode(), notification)
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+        }
     }
 }

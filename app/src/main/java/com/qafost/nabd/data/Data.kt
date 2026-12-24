@@ -104,12 +104,17 @@ object Adhkar {
 
 data class PrayerTime(val key: String, val name: String, val time: String, val adhan: Boolean)
 
+/** What comes next: the prayer, the minutes left, and whether it is tomorrow's, not today's. */
+data class NextPrayer(val prayer: PrayerTime, val minutesLeft: Int, val tomorrow: Boolean)
+
 data class PrayerDay(
     val times: List<PrayerTime>,
     val hijri: String,
     val city: String,
     val lat: Double,
     val lon: Double,
+    /** Tomorrow's real Fajr from aladhan, so the «بكرة» case shows tomorrow's time, not today's. */
+    val tomorrowFajr: PrayerTime? = null,
 ) {
     fun minutesOf(time: String): Int {
         val parts = time.split(":")
@@ -121,15 +126,17 @@ data class PrayerDay(
         return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
     }
 
-    /** the next prayer (sunrise is not a prayer) and minutes left. */
-    fun next(): Pair<PrayerTime, Int> {
-        val now = nowMinutes()
+    /**
+     * The next prayer and the minutes left. Sunrise is not a prayer. After the last prayer of the
+     * day the target is tomorrow's Fajr — with tomorrow's own time when aladhan gave it to us, and
+     * flagged as tomorrow so the screen can say «بكرة» and mean it.
+     */
+    fun next(nowMin: Int = nowMinutes()): NextPrayer {
         val prayers = times.filter { it.key != "sunrise" }
-        val upcoming = prayers.firstOrNull { minutesOf(it.time) > now }
-        val target = upcoming ?: prayers.first()
-        var left = minutesOf(target.time) - now
-        if (left < 0) left += 24 * 60
-        return target to left
+        val upcoming = prayers.firstOrNull { minutesOf(it.time) > nowMin }
+        if (upcoming != null) return NextPrayer(upcoming, minutesOf(upcoming.time) - nowMin, false)
+        val target = tomorrowFajr ?: prayers.first()
+        return NextPrayer(target, minutesOf(target.time) + 24 * 60 - nowMin, true)
     }
 }
 
@@ -147,26 +154,47 @@ object PrayerApi {
 
     suspend fun load(context: Context, force: Boolean = false): PrayerDay? = withContext(Dispatchers.IO) {
         val cacheFile = java.io.File(context.filesDir, "prayer-${todayKey()}.json")
-        val cached = if (!force && cacheFile.exists()) runCatching { parse(cacheFile.readText()) }.getOrNull() else null
+        val cached = if (!force && cacheFile.exists()) runCatching { parseCached(cacheFile.readText()) }.getOrNull() else null
         if (cached != null) return@withContext cached
 
         val cal = Calendar.getInstance()
-        val date = "%02d-%02d-%04d".format(cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR))
-        val url = URL("https://api.aladhan.com/v1/timingsByCity/$date?city=$CITY&country=$COUNTRY&method=$METHOD")
-        val body = runCatching {
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
-            conn.requestMethod = "GET"
-            val text = conn.inputStream.bufferedReader().readText()
-            conn.disconnect()
-            text
-        }.getOrNull() ?: return@withContext cached
-        runCatching { cacheFile.writeText(body) }
-        parse(body)
+        val today = dateFor(cal, 0)
+        val tomorrow = dateFor(cal, 1)
+        val body = fetch(today) ?: return@withContext cached
+        val tomorrowBody = fetch(tomorrow)
+        runCatching {
+            cacheFile.writeText(
+                JSONObject().put("today", body).put("tomorrow", tomorrowBody ?: "").toString(),
+            )
+        }
+        parse(body, tomorrowBody)
     }
 
-    internal fun parse(body: String): PrayerDay? = runCatching {
+    private fun dateFor(cal: Calendar, plusDays: Int): String {
+        val c = cal.clone() as Calendar
+        c.add(Calendar.DAY_OF_YEAR, plusDays)
+        return "%02d-%02d-%04d".format(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
+    }
+
+    private fun fetch(date: String): String? = runCatching {
+        val url = URL("https://api.aladhan.com/v1/timingsByCity/$date?city=$CITY&country=$COUNTRY&method=$METHOD")
+        val conn = url.openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        conn.requestMethod = "GET"
+        val text = conn.inputStream.bufferedReader().readText()
+        conn.disconnect()
+        text
+    }.getOrNull()
+
+    /** The cache holds both days; older cache files are a bare aladhan body and still parse. */
+    private fun parseCached(text: String): PrayerDay? {
+        val obj = runCatching { JSONObject(text) }.getOrNull() ?: return parse(text)
+        if (!obj.has("today")) return parse(text)
+        return parse(obj.getString("today"), obj.optString("tomorrow").ifBlank { null })
+    }
+
+    internal fun parse(body: String, tomorrowBody: String? = null): PrayerDay? = runCatching {
         val root = JSONObject(body)
         val data = root.getJSONObject("data")
         val t = data.getJSONObject("timings")
@@ -181,7 +209,13 @@ object PrayerApi {
         val hijriObj = data.getJSONObject("date").getJSONObject("hijri")
         val hijri = "${hijriObj.getString("day")} ${hijriObj.getJSONObject("month").getString("ar")} ${hijriObj.getString("year")}"
         val meta = data.getJSONObject("meta")
-        PrayerDay(times, hijri, CITY, meta.getDouble("latitude"), meta.getDouble("longitude"))
+        val tomorrowFajr = tomorrowBody?.let { b ->
+            runCatching {
+                val t2 = JSONObject(b).getJSONObject("data").getJSONObject("timings")
+                PrayerTime("fajr", "الفجر", strip(t2.getString("Fajr")), true)
+            }.getOrNull()
+        }
+        PrayerDay(times, hijri, CITY, meta.getDouble("latitude"), meta.getDouble("longitude"), tomorrowFajr)
     }.getOrNull()
 }
 
@@ -330,6 +364,16 @@ class Prefs(context: Context) {
     var adhanEnabled: Boolean
         get() = sp.getBoolean("adhan", true)
         set(v) { sp.edit().putBoolean("adhan", v).commit(); saved() }
+
+    /** Which bundled adhan plays at prayer time: "1", "2" or "off" for a notification only. */
+    var adhanSound: String
+        get() = sp.getString("adhan_sound", "1") ?: "1"
+        set(v) { sp.edit().putString("adhan_sound", v).commit(); saved() }
+
+    /** Ten-minute warning before Fajr and Isha. */
+    var adhanPre: Boolean
+        get() = sp.getBoolean("adhan_pre", true)
+        set(v) { sp.edit().putBoolean("adhan_pre", v).commit(); saved() }
 
     var adhkarNotify: Boolean
         get() = sp.getBoolean("adhkar_notify", true)

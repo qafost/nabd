@@ -143,7 +143,7 @@ fun HomeScreen(
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 prayers.forEach { prayer ->
-                    val isNext = next?.first?.key == prayer.key
+                    val isNext = next?.prayer?.key == prayer.key
                     val passed = minutesOf(prayer.time) <= nowMinutes
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
@@ -187,7 +187,7 @@ fun HomeScreen(
                         Text("باقي", color = c.dim, fontFamily = Kufi, fontSize = 11.sp)
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            clockLeft(next?.second ?: 0).arabicDigits(),
+                            clockLeft(next?.minutesLeft ?: 0).arabicDigits(),
                             color = Pink,
                             fontFamily = Mono,
                             fontSize = 20.sp,
@@ -197,7 +197,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            next?.first?.name ?: "—",
+                            next?.prayer?.name ?: "—",
                             color = c.text,
                             fontFamily = Kufi,
                             fontSize = 22.sp,
@@ -205,7 +205,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            "الأذان ${next?.first?.time ?: ""}".arabicDigits(),
+                            "الأذان ${next?.prayer?.time ?: ""}".arabicDigits(),
                             color = c.dim,
                             fontFamily = Mono,
                             fontSize = 11.sp,

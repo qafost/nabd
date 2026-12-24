@@ -110,9 +110,8 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
 
     LaunchedEffect(day) {
         if (day != null) {
-            PrayerAlarms.channel(context)
             val enabled = day.times.filter { state.prefs.adhanOn(it.key) }.map { it.key }.toSet()
-            if (state.prefs.adhanEnabled) PrayerAlarms.schedule(context, day, enabled)
+            if (state.prefs.adhanEnabled) PrayerAlarms.schedule(context, day, enabled, state.prefs.adhanPre)
         }
     }
 
@@ -133,7 +132,7 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
         }
 
         val next = day.next()
-        val left = countdown(next.first.time)
+        val left = countdown(next.prayer.time)
         tick.let { }
 
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -144,7 +143,7 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
                         Spacer(Modifier.weight(1f))
                         Mono("NEXT", Pink, 10)
                         Spacer(Modifier.width(6.dp))
-                        Mono("· ${next.first.name}", c.dim, 10)
+                        Mono("· ${next.prayer.name}", c.dim, 10)
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -153,8 +152,8 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
                             Text("متبقي على الأذان", color = c.dim, fontSize = 12.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(next.first.name, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Mono(next.first.time, Pink, 13)
+                            Text(next.prayer.name, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Mono(next.prayer.time, Pink, 13)
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -176,14 +175,14 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
 
             Spacer(Modifier.height(10.dp))
             day.times.forEach { prayer ->
-                val isNext = prayer.key == next.first.key
+                val isNext = prayer.key == next.prayer.key
                 val on = state.prefs.adhanOn(prayer.key) && prayer.key != "sunrise"
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
                         if (prayer.key != "sunrise") {
                             state.prefs.setAdhan(prayer.key, !on)
                             val enabled = day.times.filter { state.prefs.adhanOn(it.key) }.map { it.key }.toSet()
-                            if (state.prefs.adhanEnabled) PrayerAlarms.schedule(context, day, enabled)
+                            if (state.prefs.adhanEnabled) PrayerAlarms.schedule(context, day, enabled, state.prefs.adhanPre)
                         }
                     }.padding(vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,

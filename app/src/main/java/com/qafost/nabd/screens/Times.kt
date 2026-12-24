@@ -86,7 +86,7 @@ fun TimesScreen(state: AppState, onBack: () -> Unit, onEditIqama: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             if (next != null) {
                 Text(
-                    "باقي ${next.second} دقيقة لـ${next.first.name} · إقامتك ${Iqama.at(next.first.time, rules[next.first.key] ?: Iqama.Rule())?.let { formatClock(it) } ?: "—"}".arabicDigits(),
+                    "باقي ${next.minutesLeft} دقيقة لـ${next.prayer.name} · إقامتك ${Iqama.at(next.prayer.time, rules[next.prayer.key] ?: Iqama.Rule())?.let { formatClock(it) } ?: "—"}".arabicDigits(),
                     color = c.dim,
                     fontFamily = Plex,
                     fontSize = 12.sp,

@@ -146,6 +146,7 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}) {
         state = built
         Startup.mark("state ready (quran index + adhkar)")
         built.prayer = PrayerApi.load(context)
+        com.qafost.nabd.notify.PrayerAlarms.reschedule(context, built.prayer, built.prefs)
         Startup.mark("prayer times loaded")
     }
 
@@ -399,6 +400,7 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
     val activity = LocalContext.current as? android.app.Activity
+    val appContext = LocalContext.current.applicationContext
 
     LaunchedEffect(Unit) {
         Startup.mark("home composed")
@@ -447,7 +449,10 @@ private fun AppContent(state: AppState, onThemeMode: (String) -> Unit) {
                     is Route.Athan -> AthanScreen(
                         state,
                         prayerKey = r.key,
-                        onStopAdhan = { route = Route.Tabs },
+                        onStopAdhan = {
+                            com.qafost.nabd.notify.AdhanService.stop(appContext)
+                            route = Route.Tabs
+                        },
                         onOpenAdhkar = { route = Route.Adhkar },
                         onClose = { route = Route.Tabs },
                     )

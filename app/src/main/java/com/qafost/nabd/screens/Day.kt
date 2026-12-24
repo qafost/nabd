@@ -139,10 +139,10 @@ fun DayScreen(
                 prayers.forEach { prayer ->
                     PrayerRow(
                         prayer = prayer,
-                        isNext = next?.first?.key == prayer.key,
+                        isNext = next?.prayer?.key == prayer.key,
                         passed = minutesOf(prayer.time) <= nowMinutes,
-                        leftMinutes = if (next?.first?.key == prayer.key) next.second else 0,
-                        tomorrow = next != null && minutesOf(next.first.time) <= nowMinutes,
+                        leftMinutes = if (next?.prayer?.key == prayer.key) next.minutesLeft else 0,
+                        tomorrow = next?.tomorrow == true,
                         rule = rules[prayer.key] ?: Iqama.Rule(),
                         onIqama = onOpenIqama,
                     )
