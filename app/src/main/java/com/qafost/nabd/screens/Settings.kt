@@ -156,29 +156,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                 state.prefs.adhanPre = it
                 state.prayer?.let { day -> PrayerAlarms.reschedule(context, day, state.prefs) }
             }
-            // Android 14+ lets the user refuse the full-screen adhan; this opens that switch.
-            if (android.os.Build.VERSION.SDK_INT >= 34 &&
-                !context.getSystemService(android.app.NotificationManager::class.java)
-                    .canUseFullScreenIntent()
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().clickable {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
-                                    android.net.Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        }
-                    }.padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("التطبيق مش مسموحله يفتح نفسه وقت الأذان", color = Pink, fontSize = 14.sp)
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = Pink)
-                }
-            }
+            AdhanPermissions()
             SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) {
                 state.prefs.adhkarNotify = it
                 AdhkarNotifications.schedule(context, it)
@@ -393,6 +371,71 @@ private fun NavRow(title: String, value: String, onClick: () -> Unit) {
             Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = c.dim, modifier = Modifier.size(16.dp))
         }
         Divider()
+    }
+}
+
+/**
+ * كل صلاحية محتاجة الأذان يشتغل صح، وحالتها الحقيقية على الجهاز — بنود تظهر بس لما تكون ناقصة،
+ * وكل بند بيفتح شاشة النظام اللي بتسمح بيها. لو كله تمام مفيش أي حاجة بتظهر.
+ */
+@Composable
+private fun AdhanPermissions() {
+    val context = LocalContext.current
+    val built = remember {
+        val list = mutableListOf<Triple<String, String, android.content.Intent>>()
+        val packageUri = android.net.Uri.parse("package:${context.packageName}")
+        val notificationsOn = android.os.Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!notificationsOn) {
+            list += Triple(
+                "الإشعارات مقفولة للتطبيق",
+                "من غيرها مش هيوصلك أذان ولا تنبيه قبل الصلاة",
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName),
+            )
+        }
+        val exactOn = android.os.Build.VERSION.SDK_INT < 31 ||
+            context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true
+        if (!exactOn) {
+            list += Triple(
+                "الألارم الدقيق مش مسموح",
+                "من غيره الأذان ممكن يتأخر دقايق عن وقته",
+                android.content.Intent(
+                    "android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
+                    packageUri,
+                ),
+            )
+        }
+        val fullScreenOn = android.os.Build.VERSION.SDK_INT < 34 ||
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.canUseFullScreenIntent() == true
+        if (!fullScreenOn) {
+            list += Triple(
+                "التطبيق مش مسموحله يفتح نفسه وقت الأذان",
+                "الشاشة مش هتولّع لوحدها، بس هيطلعلك إشعار تدوس عليه",
+                android.content.Intent(
+                    "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+                    packageUri,
+                ),
+            )
+        }
+        list
+    }
+    if (built.isEmpty()) return
+    GroupLabel("صلاحيات الأذان")
+    built.forEach { (title, why, intent) ->
+        Row(
+            Modifier.fillMaxWidth().clickable { runCatching { context.startActivity(intent) } }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Pink, fontSize = 14.sp)
+                Text(why, color = NabdTheme.colors.dim, fontSize = 11.sp)
+            }
+            Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = Pink)
+        }
     }
 }
 

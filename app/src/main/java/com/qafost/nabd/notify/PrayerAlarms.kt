@@ -270,7 +270,11 @@ object Notices {
             .setCategory(if (openAdhan == null) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(open)
-        if (openAdhan != null) builder.setFullScreenIntent(open, true)
+        if (openAdhan != null) {
+            builder.setFullScreenIntent(open, true)
+            // If the system shows the notice instead of the screen (phone unlocked), one tap opens it.
+            builder.addAction(0, "افتح شاشة الأذان", open)
+        }
         val notification = builder.build()
         runCatching {
             context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
