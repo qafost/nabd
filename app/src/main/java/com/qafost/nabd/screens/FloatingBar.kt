@@ -37,6 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafost.nabd.R
+import com.qafost.nabd.ui.BeadsGlyph
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import com.qafost.nabd.ui.Pink
 import com.qafost.nabd.ui.Plex
 
@@ -142,7 +145,7 @@ fun FloatingBar(
 
 /**
  * لوحة «المزيد» اللي بتطلع فوق الشريط: مختصرات للشاشات اللي مش في الشريط.
- * نفس لون وخامة الشريط عشان تبان جزء منه.
+ * أيقونات من نفس طقم UIcons، صفوف قصيرة ومرصوصة، وخلفية كحلي نضيفة معتمة.
  */
 @Composable
 fun MorePanel(
@@ -150,40 +153,60 @@ fun MorePanel(
     tint: Color = Color(0xFF133A61),
     modifier: Modifier = Modifier,
 ) {
+    // أيقونة لكل صف؛ السبحة بتستخدم الخرز اللي التطبيق بيرسمه بنفسه
     val items = listOf(
-        "الأوقات" to "times",
-        "الأدعية" to "dua",
-        "السبحة" to "tasbih",
-        "الإعدادات" to "settings",
+        Triple("الأوقات", "times", R.drawable.ic_time_clock),
+        Triple("الأدعية", "dua", R.drawable.ic_hands_heart),
+        Triple("السبحة", "tasbih", 0),
+        Triple("الإعدادات", "settings", R.drawable.ic_gears),
     )
+    val base = Color(0xFF0E2740)
     Box(
         modifier
             .fillMaxWidth()
             .padding(start = 14.dp, end = 14.dp)
             .padding(bottom = 8.dp),
     ) {
+        Canvas(Modifier.matchParentSize()) {
+            val grow = 1.8.dp.toPx()
+            for (i in 6 downTo 1) {
+                val g = grow * i
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.035f),
+                    topLeft = Offset(-g, -g + 2.dp.toPx()),
+                    size = Size(size.width + g * 2, size.height + g * 2),
+                    cornerRadius = CornerRadius(24.dp.toPx() + g),
+                )
+            }
+        }
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                // معتمة بالكامل: القائمة بتتقري، مش بتتشاف منها أوقات الصلاة اللي وراها
                 .background(
                     Brush.verticalGradient(
-                        0f to Color(tint.red, tint.green, tint.blue, 1f),
-                        1f to Color(tint.red * 0.82f, tint.green * 0.82f, tint.blue * 0.82f, 1f),
+                        0f to base,
+                        1f to Color(0xFF0A1D31),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
                 .padding(vertical = 4.dp),
         ) {
-            items.forEachIndexed { i, (label, key) ->
+            items.forEachIndexed { i, (label, key, res) ->
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .height(46.dp)
                         .clickable { onPick(key) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (res == 0) {
+                        BeadsGlyph(tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.dp))
+                    } else {
+                        UIcon(res, Color.White.copy(alpha = 0.88f), 18.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         label,
                         color = Color.White.copy(alpha = 0.92f),
@@ -191,15 +214,14 @@ fun MorePanel(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.weight(1f))
                 }
                 if (i != items.lastIndex) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
+                            .padding(start = 46.dp, end = 16.dp)
                             .height(1.dp)
-                            .background(Color.White.copy(alpha = 0.08f)),
+                            .background(Color.White.copy(alpha = 0.07f)),
                     )
                 }
             }
