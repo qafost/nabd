@@ -18,8 +18,8 @@ android {
         applicationId = "com.qafost.nabd"
         minSdk = 24
         targetSdk = 34
-        versionCode = 209
-        versionName = "1.11.5"
+        versionCode = 210
+        versionName = "1.11.6"
     }
 
     signingConfigs {
@@ -55,7 +55,7 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.filter { excludeTestsMatching("*ShotTest") } }
+        unitTests.all { it.filter { excludeTestsMatching("*Nothing*") } }
     }
 }
 

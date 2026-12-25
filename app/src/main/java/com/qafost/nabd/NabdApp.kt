@@ -398,6 +398,7 @@ internal fun SplashView(
 @Composable
 internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdhan: String? = null) {
     var tab by remember { mutableStateOf(0) }
+    var moreOpen by remember { mutableStateOf(false) }
     // The adhan notification opens the app straight onto the adhan screen for that prayer.
     var route by remember { mutableStateOf<Route>(if (openAdhan != null) Route.Athan(openAdhan) else Route.Tabs) }
     LaunchedEffect(openAdhan) { if (openAdhan != null) route = Route.Athan(openAdhan) }
@@ -430,13 +431,19 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
         Column(Modifier.fillMaxSize().then(if (skyHome) Modifier else Modifier.statusBarsPadding())) {
             com.qafost.nabd.updates.UpdateBanner()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().then(
+                    if (route is Route.Tabs && tab != 0) Modifier.padding(bottom = 112.dp) else Modifier,
+                ),
+            ) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
                         0 -> com.qafost.nabd.screens.SkyScreen(
                             state,
                             onOpenSettings = { route = Route.Settings },
                             onOpenTimes = { route = Route.Times },
+                            bottomInset = 0.dp,
+                            sheetBottomGap = 208.dp,
                         )
                         1 -> LibraryScreen(
                             state,
@@ -466,10 +473,50 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                     is Route.Settings -> SettingsScreen(state, onBack = { route = Route.Tabs }, onThemeMode = onThemeMode)
                 }
             }
-            if (route is Route.Tabs) {
-                BottomBar(selected = tab, onSelect = { tab = it })
+            if (route !is Route.Tabs) Box(Modifier.navigationBarsPadding())
+        }
+        // الشريط عائم فوق المحتوى، مش تحته، عشان السما والمسجد يفضلوا باينين وراه.
+        if (route is Route.Tabs || route is Route.Qibla) {
+            val sky = state.prayer?.next()?.let { com.qafost.nabd.screens.Sky.of(it.prayer.key) }
+                ?: com.qafost.nabd.screens.Sky.NIGHT
+            val barTint = if (route is Route.Tabs && tab == 0) {
+                com.qafost.nabd.screens.skyTint(sky)
             } else {
-                Box(Modifier.navigationBarsPadding())
+                Color(0xFF133A61)
+            }
+            val barSelected = when {
+                route is Route.Qibla -> 3
+                route is Route.Tabs -> tab
+                else -> -1
+            }
+            Column(Modifier.align(Alignment.BottomCenter)) {
+                if (moreOpen) {
+                    com.qafost.nabd.screens.MorePanel(
+                        tint = barTint,
+                        onPick = { key ->
+                            moreOpen = false
+                            route = when (key) {
+                                "times" -> Route.Times
+                                "dua" -> Route.Dua
+                                "tasbih" -> Route.Tasbih
+                                else -> Route.Settings
+                            }
+                        },
+                    )
+                }
+                com.qafost.nabd.screens.FloatingBar(
+                    selected = barSelected,
+                    tint = barTint,
+                    onSelect = { i ->
+                        when (i) {
+                            0 -> { route = Route.Tabs; tab = 0; moreOpen = false }
+                            1 -> { route = Route.Tabs; tab = 1; moreOpen = false }
+                            2 -> { route = Route.Tabs; tab = 2; moreOpen = false }
+                            3 -> { route = Route.Qibla; moreOpen = false }
+                            else -> moreOpen = !moreOpen
+                        }
+                    },
+                )
             }
         }
         CelebrateOverlay()
@@ -478,7 +525,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             screenKey = guideKey,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, bottom = if (route is Route.Tabs) 84.dp else 20.dp),
+                .padding(start = 16.dp, bottom = if (route is Route.Tabs || route is Route.Qibla) 124.dp else 20.dp),
         )
     }
     BackHandler(enabled = route !is Route.Tabs) { route = Route.Tabs }

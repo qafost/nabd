@@ -1,10 +1,12 @@
 package com.qafost.nabd
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
@@ -112,6 +114,217 @@ class HomeShotTest {
     }
 
     @Test
+    fun conceptBeads() = conceptShot("shot-concept-beads.png", 172.dp) { m, _ ->
+        com.qafost.nabd.screens.BeadsBar(0, {}, m)
+    }
+
+
+
+
+    @Test
+    fun conceptSkylineAsr() = conceptShot("shot-concept-skyline-asr.png", 172.dp) { m, _ ->
+        com.qafost.nabd.screens.SkylineBar(com.qafost.nabd.screens.Sky.DAY, 0, {}, m)
+    }
+
+    @Test
+    fun conceptSkylineFajr() = conceptShot(
+        "shot-concept-skyline-fajr.png",
+        172.dp,
+        com.qafost.nabd.screens.Sky.FAJR,
+        "٠٤:٥٩:١٢",
+        "fajr",
+    ) { m, _ ->
+        com.qafost.nabd.screens.SkylineBar(com.qafost.nabd.screens.Sky.FAJR, 0, {}, m)
+    }
+
+
+
+    @Test
+    fun bareAsr() = conceptShot("shot-bare-asr.png", 0.dp, sheetGap = 208.dp) { m, f ->
+        com.qafost.nabd.screens.FloatingBar(0, {}, tint = com.qafost.nabd.screens.skyTint(com.qafost.nabd.screens.Sky.DAY), modifier = m)
+    }
+
+    /** الشريط بعد ما اتوصّل في التطبيق: نفس تركيب NabdApp — سما كاملة والشريط عائم فوقها. */
+    @Test
+    fun wiredAsr() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val sky = com.qafost.nabd.screens.Sky.of(
+            state.prayer?.next()?.prayer?.key ?: "asr",
+        )
+        val frosted = blurredSky(activity, sky).asImageBitmap()
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            com.qafost.nabd.screens.SkyScreen(
+                                state,
+                                onOpenSettings = {},
+                                onOpenTimes = {},
+                                previewCountdown = "١٧:٢٥:٤٤",
+                                previewNextKey = "asr",
+                                bottomInset = 0.dp,
+                                frosted = frosted,
+                                sheetBottomGap = 208.dp,
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                            ) {
+                                com.qafost.nabd.screens.FloatingBar(
+                                    selected = 0,
+                                    tint = com.qafost.nabd.screens.skyTint(sky),
+                                    onSelect = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        capture(activity, view, "shot-wired-asr.png")
+    }
+
+    /** لوحة «المزيد» مفتوحة فوق الشريط. */
+    @Test
+    fun moreOpen() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val sky = com.qafost.nabd.screens.Sky.of(
+            state.prayer?.next()?.prayer?.key ?: "asr",
+        )
+        val frosted = blurredSky(activity, sky).asImageBitmap()
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            com.qafost.nabd.screens.SkyScreen(
+                                state,
+                                onOpenSettings = {},
+                                onOpenTimes = {},
+                                previewCountdown = "١٧:٢٥:٤٤",
+                                previewNextKey = "asr",
+                                bottomInset = 0.dp,
+                                frosted = frosted,
+                                sheetBottomGap = 208.dp,
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                            ) {
+                                com.qafost.nabd.screens.MorePanel(
+                                    tint = com.qafost.nabd.screens.skyTint(sky),
+                                    onPick = {},
+                                )
+                                com.qafost.nabd.screens.FloatingBar(
+                                    selected = 4,
+                                    tint = com.qafost.nabd.screens.skyTint(sky),
+                                    onSelect = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        capture(activity, view, "shot-more.png")
+    }
+
+    @Test
+    fun bareSunrise() = conceptShot(
+        "shot-bare-sunrise.png",
+        0.dp,
+        com.qafost.nabd.screens.Sky.SUNRISE,
+        "٠٦:٠٤:٤٠",
+        "sunrise",
+        sheetGap = 208.dp,
+    ) { m, f ->
+        com.qafost.nabd.screens.FloatingBar(0, {}, tint = com.qafost.nabd.screens.skyTint(com.qafost.nabd.screens.Sky.SUNRISE), modifier = m)
+    }
+
+    /** Frames for a GIF of the press animation: the same code, with the icon scale forced. */
+    @Test
+    fun pressFrames() {
+        listOf(1.06f, 0.98f, 0.88f, 0.82f, 0.90f, 1.00f, 1.06f).forEachIndexed { i, v ->
+            conceptShot("shot-press-$i.png", 0.dp, sheetGap = 208.dp) { m, _ ->
+                com.qafost.nabd.screens.FloatingBar(
+                    0,
+                    {},
+                    tint = com.qafost.nabd.screens.skyTint(com.qafost.nabd.screens.Sky.DAY),
+                    modifier = m,
+                    demoScale = v,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun plainAsr() = conceptShot("shot-plain-asr.png", 96.dp, gentleGlass = true) { m, f ->
+        com.qafost.nabd.screens.PlainBar(0, {}, f, modifier = m)
+    }
+
+    @Test
+    fun plainFajr() = conceptShot(
+        "shot-plain-fajr.png",
+        96.dp,
+        com.qafost.nabd.screens.Sky.FAJR,
+        "٠٤:٥٩:١٢",
+        "fajr",
+        gentleGlass = true,
+    ) { m, f ->
+        com.qafost.nabd.screens.PlainBar(0, {}, f, modifier = m)
+    }
+
+    @Test
+    fun conceptHorizon() = conceptShot("shot-concept-horizon.png", 172.dp) { m, _ ->
+        com.qafost.nabd.screens.HorizonBar(0, {}, m)
+    }
+
+    @Test
+    fun conceptMihrab() = conceptShot("shot-concept-mihrab.png", 172.dp) { m, _ ->
+        com.qafost.nabd.screens.MihrabBar(0, {}, m)
+    }
+
+    /** The same عصر screen with a real blurred sky behind the list, and one navigation idea on top. */
+    private fun conceptShot(
+        name: String,
+        inset: androidx.compose.ui.unit.Dp = 172.dp,
+        sky: com.qafost.nabd.screens.Sky = com.qafost.nabd.screens.Sky.DAY,
+        countdown: String = "١٧:٢٥:٤٤",
+        nextKey: String = "asr",
+        gentleGlass: Boolean = false,
+        sheetGap: androidx.compose.ui.unit.Dp = 0.dp,
+        bar: @androidx.compose.runtime.Composable (androidx.compose.ui.Modifier, androidx.compose.ui.graphics.ImageBitmap) -> Unit) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val frosted = blurredSky(activity, sky).asImageBitmap()
+        val barGlass = if (gentleGlass) blurredSky(activity, sky, 4).asImageBitmap() else frosted
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            com.qafost.nabd.screens.SkyScreen(
+                                state,
+                                onOpenSettings = {},
+                                onOpenTimes = {},
+                                previewSky = sky,
+                                previewCountdown = countdown,
+                                previewNextKey = nextKey,
+                                bottomInset = inset,
+                                frosted = frosted,
+                                sheetBottomGap = sheetGap,
+                            )
+                            bar(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter), barGlass)
+                        }
+                    }
+                }
+            }
+        }
+        capture(activity, view, name)
+    }
+
+    @Test
     fun pillA() = pillShot("shot-pill-a.png", com.qafost.nabd.screens.PillStyle.A)
 
     @Test
@@ -192,6 +405,38 @@ class HomeShotTest {
             lon = 31.2357,
         )
         return state
+    }
+
+    /** The screen as pixels, without writing a file — used to blur the sky for the frost. */
+    private fun snapshot(activity: ComponentActivity, view: View): Bitmap {
+        activity.setContentView(view)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, 1080, 2340)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val bitmap = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return bitmap
+    }
+
+    /** A real blur for the render: shrink, grow, shrink again — the same softness as a 22dp blur. */
+    private fun blurredSky(
+        activity: ComponentActivity,
+        skyKind: com.qafost.nabd.screens.Sky = com.qafost.nabd.screens.Sky.DAY,
+        downscale: Int = 12,
+    ): android.graphics.Bitmap {
+        val sky = ComposeView(activity).apply {
+            setContent {
+                com.qafost.nabd.screens.SkyBackdrop(skyKind)
+            }
+        }
+        val sharp = snapshot(activity, sky)
+        val small = Bitmap.createScaledBitmap(sharp, sharp.width / downscale, sharp.height / downscale, true)
+        val grown = Bitmap.createScaledBitmap(small, sharp.width, sharp.height, true)
+        val again = Bitmap.createScaledBitmap(grown, sharp.width / (downscale / 3).coerceAtLeast(1), sharp.height / (downscale / 3).coerceAtLeast(1), true)
+        return Bitmap.createScaledBitmap(again, sharp.width, sharp.height, true)
     }
 
     private fun capture(activity: ComponentActivity, view: View, name: String) {

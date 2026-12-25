@@ -159,7 +159,7 @@ private fun PillIcon(item: PillItem, on: Boolean, tint: Color) {
 
 /** The prayer-bead ring, drawn small enough to sit in the pill. */
 @Composable
-private fun BeadsPill(tint: Color, modifier: Modifier) {
+internal fun BeadsPill(tint: Color, modifier: Modifier) {
     Canvas(modifier) {
         val r = size.minDimension / 2f
         val centre = Offset(size.width / 2f, size.height / 2f)
