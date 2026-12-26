@@ -106,6 +106,7 @@ class AdhanService : Service() {
         )
         return NotificationCompat.Builder(this, PrayerAlarms.CHANNEL_PLAY)
             .setSmallIcon(R.drawable.ic_stat_adhan)
+            .setLargeIcon(com.qafost.nabd.notify.largeIcon(this))
             .setContentTitle("الأذان · $name")
             .setContentText(if (time.isBlank()) "حان الآن وقت الصلاة" else "حان الآن وقت صلاة $name — $time")
             .setOngoing(true)
@@ -113,7 +114,6 @@ class AdhanService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
-            .setFullScreenIntent(open, true)
             .addAction(0, "إيقاف الأذان", stop)
             .build()
     }

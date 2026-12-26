@@ -13,8 +13,13 @@ import com.qafost.nabd.MainActivity
 import com.qafost.nabd.R
 import com.qafost.nabd.data.PrayerDay
 import com.qafost.nabd.data.PrayerTime
+
 import com.qafost.nabd.data.Prefs
 import java.util.Calendar
+/** أيقونة التطبيق الملوّنة كـlarge icon — نفس الشكل على أندرويد ٨ و١٢ و١٤. */
+internal fun largeIcon(context: android.content.Context): android.graphics.Bitmap? = runCatching {
+    android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+}.getOrNull()
 
 /**
  * One exact alarm per prayer time, plus one five minutes before each of them. Every alarm is
@@ -262,7 +267,9 @@ object Notices {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, channel)
+            // أيقونة صغيرة مونوكروم (شرط أندرويد) + أيقونة التطبيق الملوّنة كبيرة على اليمين
             .setSmallIcon(R.drawable.ic_stat_adhan)
+            .setLargeIcon(largeIcon(context))
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -271,8 +278,18 @@ object Notices {
             .setAutoCancel(true)
             .setContentIntent(open)
         if (openAdhan != null) {
-            builder.setFullScreenIntent(open, true)
-            // If the system shows the notice instead of the screen (phone unlocked), one tap opens it.
+            // الشاشة الكاملة للجهاز المقفول بس — أندرويد مش بيسمح بيها والتطبيق مفتوح.
+            val locked = (context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager)
+                ?.isKeyguardLocked == true
+            if (locked) {
+                builder.setFullScreenIntent(open, true)
+            } else {
+                val art = largeIcon(context)
+                if (art != null) {
+                    builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(art))
+                }
+            }
+            // If the system shows the notice instead of the screen, one tap opens it.
             builder.addAction(0, "افتح شاشة الأذان", open)
         }
         val notification = builder.build()

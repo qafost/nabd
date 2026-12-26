@@ -105,7 +105,14 @@ fun PrayerScreen(state: AppState, onOpenQibla: () -> Unit) {
     }
 
     LaunchedEffect(todayStamp()) {
-        state.prayer = com.qafost.nabd.data.PrayerApi.load(context)
+        state.prayer = com.qafost.nabd.data.PrayerApi.load(
+            context,
+            com.qafost.nabd.data.Places.saved(context),
+            force = true,
+            method = state.prefs.calcMethod,
+            school = state.prefs.asrSchool,
+            tune = state.prefs.tuneParam(),
+        )
     }
 
     LaunchedEffect(day) {

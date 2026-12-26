@@ -152,22 +152,63 @@ object PrayerApi {
 
     private fun strip(t: String): String = t.substringBefore(" ").trim()
 
-    suspend fun load(context: Context, force: Boolean = false): PrayerDay? = withContext(Dispatchers.IO) {
-        val cacheFile = java.io.File(context.filesDir, "prayer-${todayKey()}.json")
-        val cached = if (!force && cacheFile.exists()) runCatching { parseCached(cacheFile.readText()) }.getOrNull() else null
-        if (cached != null) return@withContext cached
-
-        val cal = Calendar.getInstance()
-        val today = dateFor(cal, 0)
-        val tomorrow = dateFor(cal, 1)
-        val body = fetch(today) ?: return@withContext cached
-        val tomorrowBody = fetch(tomorrow)
+    /**
+     * المواقيت بتتحسب على الجهاز نفسه (PrayerCalc) — مفيش نت مطلوب.
+     * الـAPI بقى مش أساسي؛ لو الإحداثيات مش معروفة بنستخدم آخر مكان أو القاهرة.
+     */
+    suspend fun load(
+        context: Context,
+        place: Place? = null,
+        force: Boolean = false,
+        method: Int = 5,
+        school: Int = 0,
+        tune: String = "0,0,0,0,0,0,0,0,0",
+    ): PrayerDay? = withContext(Dispatchers.IO) {
         runCatching {
-            cacheFile.writeText(
-                JSONObject().put("today", body).put("tomorrow", tomorrowBody ?: "").toString(),
-            )
+        val lat = place?.lat ?: 30.0444
+        val lon = place?.lon ?: 31.2357
+        val params = PrayerCalc.params(method, school)
+        val offsets = tune.split(",").map { it.trim().toIntOrNull() ?: 0 }
+        fun off(i: Int) = offsets.getOrElse(i) { 0 }
+
+        val today = Calendar.getInstance()
+        val raw = PrayerCalc.times(today, lat, lon, params)
+        fun t(key: String, name: String, index: Int, adhan: Boolean = true): PrayerTime? {
+            val base = raw[key] ?: return null
+            return PrayerTime(key, name, shift(base, off(index)), adhan)
         }
-        parse(body, tomorrowBody)
+        val times = listOfNotNull(
+            t("fajr", "الفجر", 1),
+            t("sunrise", "الشروق", 2, adhan = false),
+            t("dhuhr", "الظهر", 3),
+            t("asr", "العصر", 4),
+            t("maghrib", "المغرب", 5),
+            t("isha", "العشاء", 7),
+        )
+        if (times.size < 6) return@withContext null
+
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        val tomorrowFajr = PrayerCalc.times(tomorrow, lat, lon, params)["fajr"]
+            ?.let { PrayerTime("fajr", "الفجر", shift(it, off(1)), true) }
+
+        PrayerDay(
+            times = times,
+            hijri = PrayerCalc.hijri(today),
+            city = place?.city?.takeIf { it.isNotBlank() } ?: CITY,
+            lat = lat,
+            lon = lon,
+            tomorrowFajr = tomorrowFajr,
+        )
+        }.getOrNull()
+    }
+
+    /** يزوّد/ينقص دقايق على "HH:mm" ويرجّع نفس الشكل. */
+    private fun shift(time: String, minutes: Int): String {
+        if (minutes == 0) return time
+        val h = time.substringBefore(":").toIntOrNull() ?: return time
+        val m = time.substringAfter(":").toIntOrNull() ?: return time
+        val total = ((h * 60 + m + minutes) % 1440 + 1440) % 1440
+        return "%02d:%02d".format(total / 60, total % 60)
     }
 
     private fun dateFor(cal: Calendar, plusDays: Int): String {
@@ -176,8 +217,25 @@ object PrayerApi {
         return "%02d-%02d-%04d".format(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
     }
 
-    private fun fetch(date: String): String? = runCatching {
-        val url = URL("https://api.aladhan.com/v1/timingsByCity/$date?city=$CITY&country=$COUNTRY&method=$METHOD")
+    private fun fetch(
+        date: String,
+        place: Place? = null,
+        method: Int = 5,
+        school: Int = 0,
+        tune: String = "0,0,0,0,0,0,0,0,0",
+    ): String? = runCatching {
+        // بالموقع الحقيقي: إحداثيات الجهاز + طريقة الحساب الرسمية لبلده
+        val url = if (place != null) {
+            URL(
+                "https://api.aladhan.com/v1/timings/$date?latitude=${place.lat}&longitude=${place.lon}" +
+                    "&method=$method&school=$school&tune=$tune",
+            )
+        } else {
+            URL(
+                "https://api.aladhan.com/v1/timingsByCity/$date?city=$CITY&country=$COUNTRY" +
+                    "&method=$method&school=$school&tune=$tune",
+            )
+        }
         val conn = url.openConnection() as HttpURLConnection
         conn.connectTimeout = 15000
         conn.readTimeout = 15000
@@ -194,7 +252,7 @@ object PrayerApi {
         return parse(obj.getString("today"), obj.optString("tomorrow").ifBlank { null })
     }
 
-    internal fun parse(body: String, tomorrowBody: String? = null): PrayerDay? = runCatching {
+    internal fun parse(body: String, tomorrowBody: String? = null, cityName: String = CITY): PrayerDay? = runCatching {
         val root = JSONObject(body)
         val data = root.getJSONObject("data")
         val t = data.getJSONObject("timings")
@@ -215,7 +273,9 @@ object PrayerApi {
                 PrayerTime("fajr", "الفجر", strip(t2.getString("Fajr")), true)
             }.getOrNull()
         }
-        PrayerDay(times, hijri, CITY, meta.getDouble("latitude"), meta.getDouble("longitude"), tomorrowFajr)
+        val latOut = meta.optDouble("latitude", 30.0444)
+        val lonOut = meta.optDouble("longitude", 31.2357)
+        PrayerDay(times, hijri, if (cityName.isNotBlank()) cityName else CITY, latOut, lonOut, tomorrowFajr)
     }.getOrNull()
 }
 
@@ -294,6 +354,29 @@ class Prefs(context: Context) {
         }
 
     private fun saved() { revision++ }
+
+    /** طريقة الحساب عند aladhan: 5 مصرية (الافتراضي)، 3 رابطة العالم الإسلامي، 4 أم القرى، 1 كراتشي. */
+    var calcMethod: Int
+        get() = sp.getInt("calc_method", 5)
+        set(v) { sp.edit().putInt("calc_method", v).commit(); saved() }
+
+    /** مذهب العصر: 0 شافعي (الظل = مثله)، 1 حنفي (الظل = مثليه). */
+    var asrSchool: Int
+        get() = sp.getInt("asr_school", 0)
+        set(v) { sp.edit().putInt("asr_school", v).commit(); saved() }
+
+    /** ضبط يدوي بالدقايق لكل صلاة (سالب أو موجب). */
+    fun tune(key: String): Int = sp.getInt("tune_$key", 0)
+    fun setTune(key: String, v: Int) {
+        sp.edit().putInt("tune_$key", v.coerceIn(-30, 30)).commit(); saved()
+    }
+
+    /** نص aladhan: imsak,fajr,sunrise,dhuhr,asr,maghrib,sunset,isha,midnight */
+    fun tuneParam(): String {
+        fun t(k: String) = tune(k)
+        return listOf(0, t("fajr"), t("sunrise"), t("dhuhr"), t("asr"), t("maghrib"), 0, t("isha"), 0)
+            .joinToString(",")
+    }
 
     var reciterId: String
         get() = sp.getString("reciter", "maher") ?: "maher"

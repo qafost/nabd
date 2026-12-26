@@ -68,7 +68,7 @@ fun FloatingBar(
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp)
+            .padding(start = 10.dp, end = 10.dp)
             .padding(bottom = inset + 12.dp),
     ) {
         // ظل ناعم جداً يوحي إن الشريط عائم
@@ -87,18 +87,18 @@ fun FloatingBar(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                .clip(RoundedCornerShape(36.dp))
+                .height(76.dp)
+                .clip(RoundedCornerShape(38.dp))
                 .background(
                     Brush.verticalGradient(
-                        0f to tint.copy(alpha = 0.90f),
-                        1f to tint.copy(alpha = 0.97f),
+                        0f to Color(0xFF000000).copy(alpha = 0.82f),
+                        1f to Color(0xFF000000).copy(alpha = 0.88f),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(36.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(38.dp)),
         ) {
             Row(
-                Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 18.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -115,7 +115,6 @@ fun FloatingBar(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(16.dp))
                             .clickable(interactionSource = source, indication = null) { onSelect(i) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -123,7 +122,7 @@ fun FloatingBar(
                         UIcon(
                             res,
                             color,
-                            24.dp,
+                            19.dp,
                             active = on,
                             pressed = pressed,
                             scaleOverride = if (on) demoScale else null,
@@ -133,7 +132,7 @@ fun FloatingBar(
                             label,
                             color = color,
                             fontFamily = Plex,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
@@ -158,9 +157,8 @@ fun MorePanel(
         Triple("الأوقات", "times", R.drawable.ic_time_clock),
         Triple("الأدعية", "dua", R.drawable.ic_hands_heart),
         Triple("السبحة", "tasbih", 0),
-        Triple("الإعدادات", "settings", R.drawable.ic_gears),
     )
-    val base = Color(0xFF0E2740)
+    val base = Color(0xFF000000)
     Box(
         modifier
             .fillMaxWidth()
@@ -185,8 +183,8 @@ fun MorePanel(
                 .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
-                        0f to base,
-                        1f to Color(0xFF0A1D31),
+                        0f to base.copy(alpha = 0.84f),
+                        1f to base.copy(alpha = 0.90f),
                     ),
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))

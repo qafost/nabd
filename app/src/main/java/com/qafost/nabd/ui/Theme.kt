@@ -64,7 +64,7 @@ data class Palette(
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF150813),
+    bg = Color(0xFF000000),
     card = Color(0xFF260D1F),
     line = Color(0xFF3A1630),
     text = Color(0xFFFFFFFF),

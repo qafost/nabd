@@ -18,7 +18,7 @@ class SkyMathTest {
         assertEquals(Sky.FAJR, Sky.of("fajr"))
         assertEquals(Sky.SUNRISE, Sky.of("sunrise"))
         assertEquals(Sky.DAY, Sky.of("dhuhr"))
-        assertEquals(Sky.DAY, Sky.of("asr"))
+        assertEquals(Sky.ASR, Sky.of("asr"))
         assertEquals(Sky.SUNSET, Sky.of("maghrib"))
         assertEquals(Sky.NIGHT, Sky.of("isha"))
     }

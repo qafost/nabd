@@ -14,7 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +77,7 @@ import com.qafost.nabd.ui.accentById
 import com.qafost.nabd.ui.setAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.qafost.nabd.R
 import androidx.compose.ui.res.painterResource
@@ -122,6 +129,34 @@ class AppState(context: Context) {
     }
 }
 
+/** سبلاش محلي: لوجو التطبيق على أسود، بيكبر ويبان في ~٤٠٠ms، ومجموعه أقل من ثانية ونص. */
+@androidx.compose.runtime.Composable
+private fun SplashLogo() {
+    val enter = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        enter.animateTo(1f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color.Black),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.qafost.nabd.R.drawable.ic_splash_icon),
+            contentDescription = null,
+            modifier = androidx.compose.ui.Modifier
+                .size(132.dp)
+                .graphicsLayer {
+                    val e = enter.value
+                    alpha = e
+                    scaleX = 0.88f + 0.12f * e
+                    scaleY = 0.88f + 0.12f * e
+                },
+        )
+    }
+}
+
 @Composable
 fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: String? = null) {
     val prefs = remember { Prefs(context) }
@@ -137,6 +172,7 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
     SideEffect { onTheme(dark) }
 
     var state by remember { mutableStateOf<AppState?>(null) }
+    // سبلاش محلي (لوجو + أنيميشن) — مفيش فيديو ولا نت، وبعد ٩٠٠ms بيدخل على المواقيت
     var splashDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -145,9 +181,51 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
         val built = withContext(Dispatchers.Default) { AppState(context) }
         state = built
         Startup.mark("state ready (quran index + adhkar)")
-        built.prayer = PrayerApi.load(context)
+        // المواقيت على مكان الجهاز لو الإذن ممنوح، وإلا آخر مكان محفوظ
+        val place = com.qafost.nabd.data.Places.refresh(context)
+        built.prayer = PrayerApi.load(
+            context,
+            place,
+            method = built.prefs.calcMethod,
+            school = built.prefs.asrSchool,
+            tune = built.prefs.tuneParam(),
+        )
         com.qafost.nabd.notify.PrayerAlarms.reschedule(context, built.prayer, built.prefs)
         Startup.mark("prayer times loaded")
+    }
+
+    val placeScope = androidx.compose.runtime.rememberCoroutineScope()
+    // صلاحية الموقع + إعادة الحساب لما المكان يتغيّر
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (granted.values.any { it }) {
+            com.qafost.nabd.data.Places.refresh(context)?.let { place ->
+                state?.let { st ->
+                    placeScope.launch {
+                        st.prayer = PrayerApi.load(
+                            context,
+                            place,
+                            force = true,
+                            method = st.prefs.calcMethod,
+                            school = st.prefs.asrSchool,
+                            tune = st.prefs.tuneParam(),
+                        )
+                        com.qafost.nabd.notify.PrayerAlarms.reschedule(context, st.prayer, st.prefs)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!com.qafost.nabd.data.Places.hasPermission(context)) {
+            permLauncher.launch(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
     }
 
     var covered by remember { mutableStateOf(false) }
@@ -156,9 +234,13 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
         kotlinx.coroutines.delay(2500)
         covered = true
     }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(900)
+        splashDone = true
+    }
     val homeEnter = remember { Animatable(0f) }
-    LaunchedEffect(covered) {
-        if (covered) homeEnter.animateTo(1f, tween(durationMillis = 300, easing = FastOutSlowInEasing))
+    LaunchedEffect(splashDone) {
+        if (splashDone) homeEnter.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing))
     }
 
     NabdTheme(dark = dark) {
@@ -167,13 +249,7 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
                 // The splash draws underneath; the app fades and scales in on top of it while the
                 // covering circle finishes, so the home screen is already there when it lands.
                 if (!splashDone) {
-                    SplashVideo(
-                        onCovered = { covered = true },
-                        onDone = {
-                            splashDone = true
-                            Startup.mark("splash done")
-                        },
-                    )
+                    SplashLogo()
                 }
                 val s = state
                 if (s != null) {
@@ -428,12 +504,15 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
     val guideContext = LocalContext.current
     LaunchedEffect(guideKey) { Voice.explain(guideContext, state.prefs, guideKey) }
 
+    // مساحة الشريط العائم الحقيقية (ارتفاعه + حشوه + إنست النافي بار) + ١٦dp فاصل
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val barSpace = 76.dp + 12.dp + navInset + 16.dp
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
         Column(Modifier.fillMaxSize().then(if (skyHome) Modifier else Modifier.statusBarsPadding())) {
             com.qafost.nabd.updates.UpdateBanner()
             Box(
                 Modifier.weight(1f).fillMaxWidth().then(
-                    if (route is Route.Tabs && tab != 0) Modifier.padding(bottom = 112.dp) else Modifier,
+                    if (route is Route.Tabs && tab != 0) Modifier.padding(bottom = barSpace) else Modifier,
                 ),
             ) {
                 when (val r = route) {
@@ -443,7 +522,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                             onOpenSettings = { route = Route.Settings },
                             onOpenTimes = { route = Route.Times },
                             bottomInset = 0.dp,
-                            sheetBottomGap = 208.dp,
+                            sheetBottomGap = barSpace,
                         )
                         1 -> LibraryScreen(
                             state,
@@ -525,7 +604,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             screenKey = guideKey,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, bottom = if (route is Route.Tabs || route is Route.Qibla) 124.dp else 20.dp),
+                .padding(start = 16.dp, bottom = if (route is Route.Tabs || route is Route.Qibla) barSpace + 4.dp else 20.dp),
         )
     }
     BackHandler(enabled = route !is Route.Tabs) { route = Route.Tabs }

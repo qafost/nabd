@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ColorFilter
@@ -53,10 +60,16 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +91,7 @@ enum class Sky(val key: String) {
     FAJR("fajr"),
     SUNRISE("sunrise"),
     DAY("day"),
+    ASR("asr"),
     SUNSET("sunset"),
     NIGHT("night");
 
@@ -86,7 +100,8 @@ enum class Sky(val key: String) {
         fun of(prayerKey: String): Sky = when (prayerKey) {
             "fajr" -> FAJR
             "sunrise" -> SUNRISE
-            "dhuhr", "asr" -> DAY
+            "dhuhr" -> DAY
+            "asr" -> ASR
             "maghrib" -> SUNSET
             else -> NIGHT
         }
@@ -95,19 +110,19 @@ enum class Sky(val key: String) {
 
 private data class SkyPaint(
     val top: Color,
-    val middle: Color,
+    val mid: Color,
+    val low: Color,
     val bottom: Color,
-    val glow: Color,
-    val glowAt: Offset,      // fraction of width/height
-    val glowSize: Float,     // fraction of width
-    val moon: Boolean,
-    val stars: Boolean,
+    /** لون الشمس/القمر */
+    val sun: Color,
+    val hillFar: Color,
+    val hillNear: Color,
     val silhouette: Color,
-    val scrim: Boolean = false,
-    /** غيوم وهيز */
-    val clouds: Boolean = true,
-    /** لون تلوين صورة المسجد عشان تبان جزء من المشهد مش صورة ملزوقة */
-    val mosqueTint: Color = Color(0xFFAFC4DC),
+    val dune1: Color,
+    val dune2: Color,
+    val dune3: Color,
+    val night: Boolean = false,
+    val stars: Boolean = false,
 )
 
 /** The stone the skyline is cut from — the nav band uses the same colour so it reads as one scene. */
@@ -115,106 +130,182 @@ internal fun silhouetteOf(sky: Sky): Color = paintOf(sky).silhouette
 
 private fun paintOf(sky: Sky): SkyPaint = when (sky) {
     Sky.FAJR -> SkyPaint(
-        top = Color(0xFF1B0F38), middle = Color(0xFF35205F), bottom = Color(0xFF55357C),
-        glow = Color(0xFF8E5FC0), glowAt = Offset(0.66f, 0.42f), glowSize = 0.62f,
-        moon = true, stars = true, silhouette = Color(0xFF0A0518),
-        mosqueTint = Color(0xFF3E4668),
+        top = Color(0xFF1A0B33), mid = Color(0xFF3A1F5C), low = Color(0xFF6B3A7A), bottom = Color(0xFFA25E82),
+        sun = Color(0xFFEBD8F2), hillFar = Color(0xFF4A2A63), hillNear = Color(0xFF2A1640),
+        silhouette = Color(0xFF14081F), dune1 = Color(0xFF22102F), dune2 = Color(0xFF180A24), dune3 = Color(0xFF100618),
+        night = true, stars = true,
     )
     Sky.SUNRISE -> SkyPaint(
-        top = Color(0xFFEE7F44), middle = Color(0xFFF6A96E), bottom = Color(0xFFFBD9B4),
-        glow = Color(0xFFFFF0B8), glowAt = Offset(0.50f, 0.42f), glowSize = 0.90f,
-        moon = false, stars = false, silhouette = Color(0xFF7C3B31), scrim = true,
-        mosqueTint = Color(0xFF8C6A5A),
+        top = Color(0xFFE0603C), mid = Color(0xFFEE8558), low = Color(0xFFF5AE7C), bottom = Color(0xFFFFD9B0),
+        sun = Color(0xFFFFF6DE), hillFar = Color(0xFFC25A48), hillNear = Color(0xFF8E3A34),
+        silhouette = Color(0xFF5C2320), dune1 = Color(0xFF6E2A26), dune2 = Color(0xFF4E1C1C), dune3 = Color(0xFF351112),
     )
     Sky.DAY -> SkyPaint(
-        top = Color(0xFF2C93D0), middle = Color(0xFF5FBCE6), bottom = Color(0xFFA9DCF2),
-        glow = Color(0xFFFFF6C8), glowAt = Offset(0.84f, 0.155f), glowSize = 0.24f,
-        moon = false, stars = false, silhouette = Color(0xFF13465F), scrim = true,
-        mosqueTint = Color(0xFF5A6E8C),
+        top = Color(0xFF1668A8), mid = Color(0xFF2C8CC4), low = Color(0xFF6FBADB), bottom = Color(0xFFC6E8F5),
+        sun = Color(0xFFFFFBE4), hillFar = Color(0xFF3E8CB4), hillNear = Color(0xFF1E5C82),
+        silhouette = Color(0xFF0E3A58), dune1 = Color(0xFF17506F), dune2 = Color(0xFF103B54), dune3 = Color(0xFF0A2839),
+    )
+    Sky.ASR -> SkyPaint(
+        top = Color(0xFF26547F), mid = Color(0xFF44759E), low = Color(0xFF8FAFBF), bottom = Color(0xFFE8CFAE),
+        sun = Color(0xFFFFF1D2), hillFar = Color(0xFF7A93A8), hillNear = Color(0xFF45647C),
+        silhouette = Color(0xFF1B3348), dune1 = Color(0xFF2C4A61), dune2 = Color(0xFF1E3546), dune3 = Color(0xFF132430),
     )
     Sky.SUNSET -> SkyPaint(
-        top = Color(0xFFD94E7C), middle = Color(0xFF9C4183), bottom = Color(0xFF4E3277),
-        glow = Color(0xFFFFC46B), glowAt = Offset(0.50f, 0.42f), glowSize = 0.85f,
-        moon = false, stars = false, silhouette = Color(0xFF2A1030),
-        mosqueTint = Color(0xFF7A5A66),
+        top = Color(0xFFC2443F), mid = Color(0xFFDC6440), low = Color(0xFFF0995C), bottom = Color(0xFFFFC894),
+        sun = Color(0xFFFFF0C8), hillFar = Color(0xFFD07A4E), hillNear = Color(0xFF8E3A2E),
+        silhouette = Color(0xFF4A1A16), dune1 = Color(0xFF5C231C), dune2 = Color(0xFF3E1714), dune3 = Color(0xFF2A0F0E),
     )
     Sky.NIGHT -> SkyPaint(
-        top = Color(0xFF0B1634), middle = Color(0xFF15224C), bottom = Color(0xFF243469),
-        glow = Color(0xFF6C7FD0), glowAt = Offset(0.66f, 0.42f), glowSize = 0.60f,
-        moon = true, stars = true, silhouette = Color(0xFF070B1C),
-        mosqueTint = Color(0xFF2E3550),
+        top = Color(0xFF070F26), mid = Color(0xFF122043), low = Color(0xFF1D3160), bottom = Color(0xFF33507F),
+        sun = Color(0xFFE3E9F7), hillFar = Color(0xFF22315A), hillNear = Color(0xFF101B33),
+        silhouette = Color(0xFF04070F), dune1 = Color(0xFF0B1424), dune2 = Color(0xFF070D18), dune3 = Color(0xFF04070F),
+        night = true, stars = true,
     )
 }
 
-/** The sky, the glow, the stars and the skyline. Draws everything; the caller stacks content on top. */
+/**
+ * الخلفية الحية: صورة المشهد نفسها (سما برتقالي، شمس، مسجد، كثبان، جمال) بزوم بطيء وبان خفيف
+ * وتنفّس إضاءة بسيط. الطبقات المتقدّمة (سحاب بيزحف، parallax) بتتضاف فوقها في [liveOverlays].
+ */
 @Composable
-fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
-    val paint = remember(sky) { paintOf(sky) }
-    val mosque = runCatching { ImageBitmap.imageResource(R.drawable.mosque_cairo) }.getOrNull()
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(listOf(paint.top, paint.middle, paint.bottom)))
-        // soft light around the sun or the moon
-        val centre = Offset(size.width * paint.glowAt.x, size.height * paint.glowAt.y)
-        val radius = size.width * paint.glowSize
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(paint.glow.copy(alpha = 0.55f), paint.glow.copy(alpha = 0.0f)),
-                center = centre,
-                radius = radius,
+fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier, phaseOverride: Float? = null) {
+    val image = runCatching { ImageBitmap.imageResource(R.drawable.nabd_sky) }.getOrNull()
+    // الحركة كلها على قيمة واحدة، وبتتقرأ جوّه الرسم نفسه: مفيش recomposition لكل فريم
+    val phaseState = if (phaseOverride != null) null else {
+        val transition = rememberInfiniteTransition(label = "sky")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
             ),
-            radius = radius,
-            center = centre,
+            label = "skyPhase",
         )
-        if (paint.scrim) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.28f),
-                    0.45f to Color.Black.copy(alpha = 0.0f),
-                    startY = 0f,
-                    endY = size.height * 0.6f,
-                ),
-            )
+    }
+    Canvas(modifier.fillMaxSize()) {
+        val phase = phaseOverride ?: phaseState!!.value
+        if (image == null) {
+            drawRect(Brush.verticalGradient(listOf(paintOf(sky).top, paintOf(sky).bottom)))
+            return@Canvas
         }
-        if (paint.stars) stars(paint)
-        if (paint.moon) crescent(centre, size.width * 0.075f)
-        else sun(centre, size.width * 0.085f, paint.glow)
-        // غيوم خفيفة وهيز عند الأفق عشان السما تبان طبيعية
-        if (paint.clouds) {
-            haze(paint, size)
-            clouds(paint, size)
+        // المشهد مربوط بالعرض: المسجد والقبب فوق الكارت، والكثيب بيكمّل لتحت بنفس لونه
+        val zoom = 1.00f + 0.10f * phase
+        val dstW = size.width * zoom
+        val dstH = dstW / SKY_ASPECT
+        val wave = kotlin.math.sin(phase * 6.2831855f)
+        val panX = 0.005f * wave * size.width
+        val panY = 0.008f * wave * size.height
+        // مركز الشمس (٦٤.٥٪ من الصورة) عند ٤٨٪ من الشاشة: الشمس والقبة والجمال كلهم فوق الكارت
+        val top = size.height * 0.455f - dstH * 0.645f + panY
+        val left = (size.width - dstW) / 2f + panX
+        drawRect(Color(0xFF1C0B0D))
+        val grade = gradeOf(sky)
+        val matrix = androidx.compose.ui.graphics.ColorMatrix().apply {
+            setToSaturation(grade.saturation)
+            val m = values
+            for (i in 0 until 20 step 5) {
+                m[i] = m[i] * grade.brightness + grade.r / 255f
+                m[i + 1] = m[i + 1] * grade.brightness + grade.g / 255f
+                m[i + 2] = m[i + 2] * grade.brightness + grade.b / 255f
+            }
         }
-        // المسجد: صورة حقيقية (CC0) مقصوصة من سماها، متغمقة عشان تبقى سيلويت
-        if (mosque != null) {
-            val dw = size.width * 1.06f
-            val mh = dw * mosque.height / mosque.width
-            val top = size.height - mh
-            val left = (size.width - dw) / 2f
-            drawImage(
-                image = mosque,
-                dstOffset = IntOffset(left.toInt(), top.toInt()),
-                dstSize = IntSize(dw.toInt(), mh.toInt()),
-                colorFilter = ColorFilter.tint(paint.mosqueTint, BlendMode.Modulate),
-            )
-            // ضباب خفيف على القاعدة يوصل المسجد بالسما (يبدأ شفاف من فوق عشان مفيش خط)
+        drawImage(
+            image = image,
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(image.width, image.height),
+            dstOffset = IntOffset(left.toInt(), top.toInt()),
+            dstSize = IntSize(dstW.toInt(), dstH.toInt()),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix),
+        )
+        if (grade.tintAlpha > 0f) {
             drawRect(
                 brush = Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.65f to paint.silhouette.copy(alpha = 0.10f),
-                    1f to paint.silhouette.copy(alpha = 0.42f),
-                    startY = top,
-                    endY = size.height,
+                    listOf(grade.tint.copy(alpha = grade.tintAlpha), grade.tint.copy(alpha = grade.tintAlpha * 0.45f)),
                 ),
-                topLeft = Offset(left, top),
-                size = Size(dw, mh),
             )
-        } else {
-            skyline(paint.silhouette)
         }
+        // تنفّس إضاءة ±٢٪
+        val breathe = 0.02f * kotlin.math.sin(phase * 6.2831855f)
+        if (breathe > 0f) {
+            drawRect(Color.White.copy(alpha = breathe))
+        } else {
+            drawRect(Color.Black.copy(alpha = -breathe))
+        }
+        liveOverlays(phase, image)
     }
 }
 
-private fun DrawScope.stars(paint: SkyPaint) {
-    // a fixed scatter, so the sky looks the same every time the screen is opened
+/** طبقات متحركة فوق الصورة: سحاب رفيع بيزحف + نبض إضاءة حوالين الشمس. */
+
+/** تدرّج لوني لكل وقت على نفس الصورة: (إضاءة، تشبّع، إزاحة حمراء/خضراء/زرقاء، صبغة، شفافية الصبغة). */
+private data class SkyGrade(
+    val brightness: Float,
+    val saturation: Float,
+    val r: Float,
+    val g: Float,
+    val b: Float,
+    val tint: Color,
+    val tintAlpha: Float,
+)
+
+private fun gradeOf(sky: Sky): SkyGrade = when (sky) {
+    // فجر: بنفسجي/وردي بارد وخفيف
+    Sky.FAJR -> SkyGrade(0.72f, 0.85f, 10f, -6f, 26f, Color(0xFF3B2A6B), 0.42f)
+    // شروق: دفء وردي على الحواف
+    Sky.SUNRISE -> SkyGrade(0.94f, 1.05f, 18f, 2f, 6f, Color(0xFFFF8A5C), 0.20f)
+    // نهار: أفتح وأصفى
+    Sky.DAY -> SkyGrade(1.12f, 0.92f, 6f, 10f, 14f, Color(0xFF7FB2E5), 0.16f)
+    // عصر: أصفر دافئ
+    Sky.ASR -> SkyGrade(1.0f, 0.98f, 14f, 8f, -10f, Color(0xFFE2A24A), 0.18f)
+    // مغرب: نفس الحالة الأصلية (صورته)
+    Sky.SUNSET -> SkyGrade(1.0f, 1.0f, 0f, 0f, 0f, Color(0x00000000), 0.0f)
+    // عشاء: أزرق ليلي غامق
+    Sky.NIGHT -> SkyGrade(0.52f, 0.55f, -16f, -10f, 18f, Color(0xFF0B1533), 0.62f)
+}
+
+private const val SKY_ASPECT = 736f / 1308f
+
+private fun DrawScope.liveOverlays(phase: Float, image: ImageBitmap) {
+    val w = size.width
+    val h = size.height
+    // الشمس في الصورة عند ٥٠٪ عرض و٦١٪ ارتفاع، نص قطرها ٢٣٪ من العرض
+    val sun = Offset(w * 0.50f, h * 0.615f)
+    val sunR = w * 0.235f
+    val pulse = 0.10f + 0.05f * kotlin.math.sin(phase * 6.2831855f * 2f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFF3D6).copy(alpha = pulse * 0.55f), Color.Transparent),
+            center = sun,
+            radius = sunR * 1.55f,
+        ),
+        radius = sunR * 1.55f,
+        center = sun,
+    )
+    // شرائط سحاب رفيعة، كل واحد بسرعة مختلفة وبيلف
+    val strips = listOf(
+        Triple(0.505f, 0.030f, 0.9f),
+        Triple(0.560f, 0.020f, 0.6f),
+        Triple(0.585f, 0.014f, 1.3f),
+    )
+    strips.forEachIndexed { i, (y, thickness, speed) ->
+        val shift = ((phase * speed + i * 0.33f) % 1f)
+        val x = (shift * 2.2f - 1.1f) * w
+        val bandH = h * thickness
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color(0xFFFFF0DC).copy(alpha = 0.10f), Color.Transparent),
+                startX = x - w * 0.45f,
+                endX = x + w * 0.45f,
+            ),
+            topLeft = Offset(0f, h * y),
+            size = Size(w, bandH),
+        )
+    }
+}
+
+private fun DrawScope.stars() {
+    // نفس التوزيع كل مرة، عشان السما تبقى ثابتة
     val spots = listOf(
         0.08f to 0.10f, 0.17f to 0.22f, 0.26f to 0.07f, 0.33f to 0.17f, 0.42f to 0.11f,
         0.51f to 0.05f, 0.58f to 0.19f, 0.66f to 0.09f, 0.74f to 0.23f, 0.83f to 0.12f,
@@ -229,10 +320,10 @@ private fun DrawScope.stars(paint: SkyPaint) {
     }
 }
 
-private fun DrawScope.crescent(centre: Offset, radius: Float) {
+private fun crescentPath(centre: Offset, radius: Float): Path {
     val outer = Path().apply {
         addOval(
-            androidx.compose.ui.geometry.Rect(
+            Rect(
                 left = centre.x - radius, top = centre.y - radius,
                 right = centre.x + radius, bottom = centre.y + radius,
             ),
@@ -240,141 +331,117 @@ private fun DrawScope.crescent(centre: Offset, radius: Float) {
     }
     val bite = Path().apply {
         addOval(
-            androidx.compose.ui.geometry.Rect(
-                left = centre.x - radius * 0.55f, top = centre.y - radius * 0.94f,
-                right = centre.x + radius * 1.45f, bottom = centre.y + radius * 1.06f,
+            Rect(
+                left = centre.x - radius * 0.62f, top = centre.y - radius * 1.20f,
+                right = centre.x + radius * 1.05f, bottom = centre.y + radius * 0.78f,
             ),
         )
     }
-    drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, outer, bite), Color(0xFFFFF7E2))
+    return Path().apply { op(outer, bite, PathOperation.Difference) }
 }
 
-private fun DrawScope.sun(centre: Offset, radius: Float, glow: Color) {
-    // هالة واسعة حوالين الشمس
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to glow.copy(alpha = 0.50f),
-            0.40f to glow.copy(alpha = 0.18f),
-            1f to glow.copy(alpha = 0f),
-            center = centre,
-            radius = radius * 4.4f,
-        ),
-        radius = radius * 4.4f,
-        center = centre,
+private fun hillPath(w: Float, h: Float, top: Float, amp: Float, phase: Float): Path = Path().apply {
+    moveTo(0f, h * top)
+    cubicTo(
+        w * 0.22f, h * (top - amp * 1.4f),
+        w * 0.45f, h * (top + amp * 0.5f),
+        w * 0.68f, h * (top - amp * 0.6f),
     )
-    // قرص الشمس بحواف ناعمة
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to Color(0xFFFFFCEE),
-            0.70f to glow.copy(alpha = 0.92f),
-            1f to glow.copy(alpha = 0f),
-            center = centre,
-            radius = radius * 1.22f,
-        ),
-        radius = radius * 1.22f,
-        center = centre,
+    cubicTo(
+        w * 0.82f, h * (top - amp * 1.2f),
+        w * 0.92f, h * (top + amp * 0.3f),
+        w, h * (top - amp * 0.2f),
     )
+    lineTo(w, h)
+    lineTo(0f, h)
+    close()
 }
 
-/** A drawn silhouette: domes, minarets and low roofs along the bottom of the sky. */
-/** هيز أفقي فوق خط المسجد + غيوم رقيقة، الاتنين بتدرّج ناعم من غير حواف */
-private fun DrawScope.haze(paint: SkyPaint, size: Size) {
-    drawRect(
-        Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.55f to paint.glow.copy(alpha = 0.10f),
-            0.80f to paint.glow.copy(alpha = 0.16f),
-            1f to Color.Transparent,
-            startY = size.height * 0.30f,
-            endY = size.height * 0.74f,
-        ),
+private fun dunePath(w: Float, h: Float, top: Float, amp: Float, phase: Float): Path = Path().apply {
+    moveTo(0f, h * (top + amp * 0.6f))
+    cubicTo(
+        w * 0.30f, h * (top - amp),
+        w * 0.58f, h * (top + amp * 0.9f),
+        w, h * (top - amp * 0.5f),
     )
+    lineTo(w, h)
+    lineTo(0f, h)
+    close()
 }
 
-private fun DrawScope.clouds(paint: SkyPaint, size: Size) {
-    // (x, y, نصف العرض, نصف الارتفاع, الشفافية) بنسب من الشاشة
-    val bands = listOf(
-        floatArrayOf(0.20f, 0.26f, 0.30f, 0.018f, 0.085f),
-        floatArrayOf(0.62f, 0.20f, 0.34f, 0.014f, 0.060f),
-        floatArrayOf(0.84f, 0.34f, 0.26f, 0.020f, 0.075f),
-        floatArrayOf(0.36f, 0.42f, 0.42f, 0.024f, 0.070f),
-        floatArrayOf(0.72f, 0.52f, 0.36f, 0.022f, 0.055f),
-        floatArrayOf(0.10f, 0.56f, 0.30f, 0.018f, 0.045f),
+/** قبة بصلة (onion dome) على الطراز المملوكي */
+private fun onionPath(cx: Float, baseY: Float, r: Float): Path = Path().apply {
+    moveTo(cx - r, baseY)
+    cubicTo(cx - r * 1.06f, baseY - r * 1.05f, cx - r * 0.62f, baseY - r * 1.20f, cx - r * 0.34f, baseY - r * 1.78f)
+    cubicTo(cx - r * 0.20f, baseY - r * 2.16f, cx + r * 0.20f, baseY - r * 2.16f, cx + r * 0.34f, baseY - r * 1.78f)
+    cubicTo(cx + r * 0.62f, baseY - r * 1.20f, cx + r * 1.06f, baseY - r * 1.05f, cx + r, baseY)
+    close()
+}
+
+private fun DrawScope.mosque(w: Float, h: Float, color: Color) {
+    val groundY = h * 0.545f
+    fun fill(path: Path) = drawPath(path, color)
+
+    // المبنى الأساسي
+    fill(
+        Path().apply {
+            addRect(Rect(w * 0.02f, groundY - h * 0.030f, w * 0.60f, groundY + h * 0.010f))
+        },
     )
-    bands.forEach { b ->
-        val cx = size.width * b[0]
-        val cy = size.height * b[1]
-        val rx = size.width * b[2]
-        val ry = size.height * b[3]
-        val a = b[4]
-        withTransform({ scale(1f, ry / rx, pivot = Offset(cx, cy)) }) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(paint.glow.copy(alpha = a), Color.Transparent),
-                    center = Offset(cx, cy),
-                    radius = rx,
-                ),
-                radius = rx,
-                center = Offset(cx, cy),
-            )
+    // القبة الكبيرة
+    fill(onionPath(w * 0.145f, groundY - h * 0.028f, w * 0.080f))
+    // قبب أصغر
+    fill(onionPath(w * 0.360f, groundY - h * 0.020f, w * 0.048f))
+    fill(onionPath(w * 0.470f, groundY - h * 0.016f, w * 0.038f))
+    fill(onionPath(w * 0.556f, groundY - h * 0.012f, w * 0.026f))
+
+    // مئذنة شمال (قصيرة) ومئذنة تانية أطول
+    fun minaret(x: Float, topY: Float, barWidth: Float) {
+        fill(
+            Path().apply {
+                addRect(Rect(x, topY, x + barWidth, groundY + h * 0.010f))
+                // شرفة صغيرة
+                addRect(Rect(x - barWidth * 0.55f, topY + h * 0.012f, x + barWidth * 1.55f, topY + h * 0.019f))
+            },
+        )
+        fill(onionPath(x + barWidth / 2f, topY, barWidth * 0.92f))
+        drawPath(crescentPath(Offset(x + barWidth / 2f, topY - barWidth * 2.6f), barWidth * 0.55f), color)
+    }
+    minaret(w * 0.030f, h * 0.452f, w * 0.020f)
+    minaret(w * 0.268f, h * 0.424f, w * 0.024f)
+
+    // أهلّة على القبة الكبيرة
+    drawPath(crescentPath(Offset(w * 0.145f, groundY - h * 0.028f - w * 0.180f), w * 0.016f), color)
+}
+
+private fun DrawScope.camels(w: Float, h: Float, color: Color) {
+    val baseY = h * 0.530f
+    val s = w * 0.0115f
+    fun camel(x: Float, scale: Float) {
+        val p = Path()
+        val b = scale
+        // الجسم
+        p.addOval(Rect(x, baseY - b * 1.05f, x + b * 2.0f, baseY))
+        // السنام
+        p.addOval(Rect(x + b * 0.45f, baseY - b * 1.62f, x + b * 1.45f, baseY - b * 0.55f))
+        // الرقبة (بتروح للشمال)
+        p.moveTo(x + b * 0.10f, baseY - b * 0.55f)
+        p.lineTo(x - b * 0.42f, baseY - b * 1.95f)
+        p.lineTo(x - b * 0.16f, baseY - b * 2.02f)
+        p.lineTo(x + b * 0.42f, baseY - b * 0.75f)
+        p.close()
+        // الراس
+        p.addOval(Rect(x - b * 0.62f, baseY - b * 2.18f, x - b * 0.02f, baseY - b * 1.78f))
+        // الرجلين
+        for (i in 0..3) {
+            val lx = x + b * (0.28f + i * 0.45f)
+            p.addRect(Rect(lx, baseY - b * 0.22f, lx + b * 0.14f, baseY + b * 0.62f))
         }
+        drawPath(p, color)
     }
-}
-
-private fun DrawScope.skyline(color: Color) {
-    val w = size.width
-    val h = size.height
-    // يغطي لآخر بكسل، عشان مفيش شريط سما يبان تحت الشريط العائم
-    val base = h * 1.0f
-    // السيلويت مضغوط ناحية القاع، عشان الشريط العائم يفضل على سما والمآذن تبان من فوقه
-    fun y(f: Float) = h - (h - h * f) * 0.78f
-    val path = Path().apply {
-        moveTo(0f, base)
-        // left low roofs
-        lineTo(0f, y(0.90f))
-        lineTo(w * 0.10f, y(0.90f))
-        lineTo(w * 0.10f, y(0.88f))
-        lineTo(w * 0.17f, y(0.88f))
-        // minaret
-        lineTo(w * 0.17f, y(0.78f))
-        lineTo(w * 0.185f, y(0.745f))
-        lineTo(w * 0.20f, y(0.78f))
-        lineTo(w * 0.20f, y(0.88f))
-        // big dome
-        lineTo(w * 0.26f, y(0.88f))
-        cubicTo(w * 0.28f, y(0.81f), w * 0.40f, y(0.81f), w * 0.42f, y(0.88f))
-        // small dome
-        lineTo(w * 0.50f, y(0.88f))
-        cubicTo(w * 0.51f, y(0.855f), w * 0.58f, y(0.855f), w * 0.59f, y(0.88f))
-        // second minaret
-        lineTo(w * 0.64f, y(0.88f))
-        lineTo(w * 0.64f, y(0.775f))
-        lineTo(w * 0.655f, y(0.735f))
-        lineTo(w * 0.67f, y(0.775f))
-        lineTo(w * 0.67f, y(0.88f))
-        // wide dome
-        lineTo(w * 0.72f, y(0.88f))
-        cubicTo(w * 0.74f, y(0.79f), w * 0.90f, y(0.79f), w * 0.92f, y(0.88f))
-        lineTo(w, y(0.88f))
-        lineTo(w, base)
-        close()
-    }
-    drawPath(path, color)
-    // a second, lighter row of roofs in front for depth
-    val front = Path().apply {
-        moveTo(0f, base)
-        lineTo(0f, y(0.96f))
-        lineTo(w * 0.22f, y(0.96f))
-        lineTo(w * 0.22f, y(0.945f))
-        lineTo(w * 0.44f, y(0.945f))
-        lineTo(w * 0.44f, y(0.97f))
-        lineTo(w * 0.70f, y(0.97f))
-        lineTo(w * 0.70f, y(0.955f))
-        lineTo(w, y(0.955f))
-        lineTo(w, base)
-        close()
-    }
-    drawPath(front, color.copy(alpha = 0.55f))
+    camel(w * 0.075f, s * 0.95f)
+    camel(w * 0.185f, s)
+    camel(w * 0.300f, s * 0.88f)
 }
 
 /** H:MM:SS, in Arabic-Indic digits. */
@@ -397,13 +464,7 @@ internal fun secondsToNext(day: PrayerDay, next: NextPrayer, now: Calendar = Cal
 }
 
 /** لون هادي من لون سما كل صلاة، بيتستخدم في كارت المواقيت وخلفية الشريط. */
-internal fun skyTint(sky: Sky): Color = when (sky) {
-    Sky.FAJR -> Color(0xFF2C1B4E)
-    Sky.SUNRISE -> Color(0xFF6A2A22)
-    Sky.DAY -> Color(0xFF133A61)
-    Sky.SUNSET -> Color(0xFF5A1B3C)
-    Sky.NIGHT -> Color(0xFF12102E)
-}
+internal fun skyTint(sky: Sky): Color = Color(0xFF4A1E22)
 
 /**
  * الشاشة الأولى: الصلاة الجاية والعدّاد بالساعة والدقيقة والثانية فوق سماء الصلاة نفسها،
@@ -420,6 +481,7 @@ fun SkyScreen(
     bottomInset: Dp = 14.dp,
     frosted: ImageBitmap? = null,
     sheetBottomGap: Dp = 0.dp,
+    previewPhase: Float? = null,
 ) {
     val day = state.prayer
     val next = day?.next()
@@ -439,35 +501,35 @@ fun SkyScreen(
     var sheetHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     // المربع بقى بلون السما اللي وراه، مش زجاج رمادي
-    val sheetTint = skyTint(sky)
+    // بانل ثابت أسود تقريبًا وشبه شفاف — مش متلوّن من صورة الخلفية
+    val sheetTint = Color(0xFF000000)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val totalW = maxWidth
         val totalH = maxHeight
-        // the whole screen is sky; the list floats over it on frosted glass
-        SkyBackdrop(sky)
+        SkyBackdrop(sky, phaseOverride = previewPhase)
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                    Modifier.size(32.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
                         .clickable { onOpenTimes() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                    Modifier.size(32.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
                         .clickable { onOpenSettings() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(17.dp))
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "الصلاة الجاية",
                     color = Color.White.copy(alpha = 0.72f),
@@ -483,7 +545,7 @@ fun SkyScreen(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 // Forced left-to-right: HH:MM:SS must read hours, minutes, seconds, never reversed.
                 Text(
                     shown,
@@ -493,7 +555,7 @@ fun SkyScreen(
                     fontWeight = FontWeight.Bold,
                     style = TextStyle(textDirection = TextDirection.Ltr),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "اليوم · ${day?.hijri ?: ""}".arabicDigits(),
                     color = Color.White.copy(alpha = 0.85f),
@@ -504,42 +566,29 @@ fun SkyScreen(
 
             Spacer(Modifier.weight(1f))
 
-            // ---- the list: frosted glass, so the times stay sharp and the mosque stays behind ----
-            // the gap under the sheet is padding on the wrapper, so the list keeps its full height
-            Box(Modifier.fillMaxWidth()) {
-              Box(
-                  Modifier
-                      .fillMaxWidth()
-                      .padding(start = 14.dp, end = 14.dp)
-                      .padding(bottom = if (sheetBottomGap > 0.dp) sheetBottomGap else 10.dp),
-              ) {
-                Box(Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height }) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                0f to sheetTint.copy(alpha = 0.96f),
-                                0.55f to sheetTint.copy(alpha = 0.985f),
-                                1f to sheetTint.copy(alpha = 1f),
-                            ),
-                        ),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.10f)),
-                )
+            // ---- كارت المواقيت: شبكة واحدة (4/8/12/16/24) وكل عمود على محور ثابت ----
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (sheetBottomGap > 0.dp) sheetBottomGap else 12.dp),
+            ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                0f to sheetTint.copy(alpha = 0.84f),
+                                1f to sheetTint.copy(alpha = 0.90f),
+                            ),
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
+                        .onSizeChanged { sheetHeight = it.height }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -550,7 +599,12 @@ fun SkyScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("القاهرة", color = Color.White.copy(alpha = 0.55f), fontFamily = Plex, fontSize = 10.sp)
+                        Text(
+                            day?.city ?: "القاهرة",
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontFamily = Plex,
+                            fontSize = 10.sp,
+                        )
                     }
                     Spacer(Modifier.height(2.dp))
                     val rows = day?.times ?: emptyList()
@@ -559,62 +613,60 @@ fun SkyScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isNext) Color.White.copy(alpha = 0.13f) else Color.Transparent)
-                                .height(36.dp)
-                                .padding(horizontal = 12.dp),
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isNext) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
-                                Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isNext) Pink else Color.White.copy(alpha = 0.16f)),
-                            )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.weight(1f))
+                            // الاسم: عمود ثابت، كل الأسماء على محور واحد
                             Text(
                                 prayer.name,
-                                color = if (isNext) Color.White else Color.White.copy(alpha = 0.78f),
+                                modifier = Modifier.width(72.dp),
+                                color = if (isNext) Color.White else Color.White.copy(alpha = 0.80f),
                                 fontFamily = Plex,
-                                fontSize = 13.sp,
-                                lineHeight = 16.sp,
+                                fontSize = 12.5.sp,
+                                textAlign = TextAlign.Start,
                                 fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
                             )
-                            Spacer(Modifier.weight(1f))
-                            if (isNext) {
-                                Icon(
-                                    Icons.Rounded.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = Pink,
-                                    modifier = Modifier.size(14.dp),
+                            Spacer(Modifier.width(12.dp))
+                            // الوقت: عمود ثابت، كل الأوقات على محور واحد
+                            // الوقت: أرقام النسخ و«ص/م» ملزوقين وعلى نفس خط الأساس بالظبط
+                            val clock = formatClock(prayer.time)
+                            val clockTime = clock.substringBefore(' ')
+                            val clockSuffix = clock.substringAfter(' ', "")
+                            val timeColor = if (isNext) Pink else Color.White.copy(alpha = 0.90f)
+                            Row(
+                                modifier = Modifier.width(104.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    clockTime,
+                                    modifier = Modifier.alignByBaseline(),
+                                    color = timeColor,
+                                    fontFamily = Naskh,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
                                 )
-                                Spacer(Modifier.width(7.dp))
+                                if (clockSuffix.isNotEmpty()) {
+                                    Spacer(Modifier.width(2.dp))
+                                    Text(
+                                        clockSuffix,
+                                        modifier = Modifier.alignByBaseline(),
+                                        color = timeColor.copy(alpha = 0.85f),
+                                        fontFamily = Plex,
+                                        fontSize = 9.sp,
+                                        fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
                             }
-                            // Large enough and spaced out that ٥ can never be read as ٠ at a glance.
-                            Text(
-                                formatClock(prayer.time),
-                                color = if (isNext) Color.White else Color.White.copy(alpha = 0.86f),
-                                fontFamily = Naskh,
-                                fontSize = 17.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
-                                letterSpacing = 1.5.sp,
-                            )
-                        }
-                        if (index != rows.lastIndex) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 28.dp)
-                                    .height(1.dp)
-                                    .background(Color.White.copy(alpha = 0.07f)),
-                            )
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                     Spacer(Modifier.height(bottomInset))
                 }
-              }
-            }
             }
         }
     }

@@ -145,13 +145,15 @@ class HomeShotTest {
     }
 
     /** الشريط بعد ما اتوصّل في التطبيق: نفس تركيب NabdApp — سما كاملة والشريط عائم فوقها. */
-    @Test
-    fun wiredAsr() {
+    private fun wiredShot(
+        name: String,
+        sky: com.qafost.nabd.screens.Sky,
+        nextKey: String,
+        countdown: String,
+        phase: Float? = null,
+    ) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val state = seeded(activity)
-        val sky = com.qafost.nabd.screens.Sky.of(
-            state.prayer?.next()?.prayer?.key ?: "asr",
-        )
         val frosted = blurredSky(activity, sky).asImageBitmap()
         val view = ComposeView(activity).apply {
             setContent {
@@ -162,11 +164,12 @@ class HomeShotTest {
                                 state,
                                 onOpenSettings = {},
                                 onOpenTimes = {},
-                                previewCountdown = "١٧:٢٥:٤٤",
-                                previewNextKey = "asr",
+                                previewSky = sky,
+                                previewCountdown = countdown,
+                                previewNextKey = nextKey,
                                 bottomInset = 0.dp,
                                 frosted = frosted,
-                                sheetBottomGap = 208.dp,
+                                sheetBottomGap = 120.dp,
                             )
                             androidx.compose.foundation.layout.Column(
                                 androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
@@ -182,8 +185,90 @@ class HomeShotTest {
                 }
             }
         }
-        capture(activity, view, "shot-wired-asr.png")
+        capture(activity, view, name)
     }
+
+    /** فريمات الخلفية الحية من نفس كود التطبيق، عشان نعمل منها mp4. */
+    @Test
+    fun liveFrames() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val state = seeded(activity)
+        val sky = com.qafost.nabd.screens.Sky.SUNSET
+        val frosted = blurredSky(activity, sky).asImageBitmap()
+        val phase = androidx.compose.runtime.mutableStateOf(0f)
+        val view = ComposeView(activity).apply {
+            setContent {
+                NabdTheme(dark = true) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            com.qafost.nabd.screens.SkyScreen(
+                                state,
+                                onOpenSettings = {},
+                                onOpenTimes = {},
+                                previewSky = sky,
+                                previewCountdown = "٠٠:٢٢:٠٨",
+                                previewNextKey = "maghrib",
+                                bottomInset = 0.dp,
+                                frosted = frosted,
+                                sheetBottomGap = 120.dp,
+                                previewPhase = phase.value,
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                            ) {
+                                com.qafost.nabd.screens.FloatingBar(selected = 0, tint = com.qafost.nabd.screens.skyTint(sky), onSelect = {})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        activity.setContentView(view)
+        val fw = 720
+        val fh = 1560
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(fw, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(fh, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, fw, fh)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val total = 75
+        val cfg = File("/tmp/nabd_frames.txt").takeIf { it.exists() }?.readText()?.trim()
+        val from = cfg?.substringBefore(',')?.toIntOrNull() ?: 0
+        val to = cfg?.substringAfter(',')?.toIntOrNull() ?: total
+        val big = Bitmap.createBitmap(fw * 3 / 2, fh * 3 / 2, Bitmap.Config.ARGB_8888)
+        val small = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+        for (i in from until to) {
+            val p = if (total <= 1) 0f else i / (total - 1).toFloat()
+            phase.value = if (p <= 0.5f) p * 2f else 2f - p * 2f
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            big.eraseColor(0)
+            view.draw(Canvas(big))
+            small.eraseColor(0)
+            Canvas(small).drawBitmap(big, null, android.graphics.Rect(0, 0, fw, fh), null)
+            File(System.getProperty("java.io.tmpdir"), "live-%03d.png".format(i)).outputStream().use {
+                small.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
+    @Test
+    fun wiredAsr() = wiredShot("shot-wired-asr.png", com.qafost.nabd.screens.Sky.ASR, "asr", "١٥:٢٢:٠٨")
+
+    @Test
+    fun wiredSunset() = wiredShot("shot-wired-sunset.png", com.qafost.nabd.screens.Sky.SUNSET, "maghrib", "٠٠:٢٢:٠٨")
+
+    @Test
+    fun wiredFajr() = wiredShot("shot-wired-fajr.png", com.qafost.nabd.screens.Sky.FAJR, "fajr", "٠٣:٢٢:٠٨")
+
+    @Test
+    fun wiredNight() = wiredShot("shot-wired-night.png", com.qafost.nabd.screens.Sky.NIGHT, "isha", "٠١:١٢:٠٨")
+
+    @Test
+    fun wiredDay() = wiredShot("shot-wired-day.png", com.qafost.nabd.screens.Sky.DAY, "dhuhr", "٠٢:١٢:٠٨")
+
+    @Test
+    fun wiredSunrise() = wiredShot("shot-wired-sunrise.png", com.qafost.nabd.screens.Sky.SUNRISE, "sunrise", "٠٠:٤٢:٠٨")
 
     /** لوحة «المزيد» مفتوحة فوق الشريط. */
     @Test
@@ -207,7 +292,7 @@ class HomeShotTest {
                                 previewNextKey = "asr",
                                 bottomInset = 0.dp,
                                 frosted = frosted,
-                                sheetBottomGap = 208.dp,
+                                sheetBottomGap = 120.dp,
                             )
                             androidx.compose.foundation.layout.Column(
                                 androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
@@ -511,3 +596,32 @@ class HomeShotTest {
         }
     }
 }
+// run 1798164359
+// r1798164503
+// rev 1798164647
+// rev2 1798164779
+// rev3 1798164898
+// revA 1798164996
+// revB 1798165182
+// rev4 1798165374
+// rev5 1798165576
+// rev6 1798165698
+// rev7 1798165809
+// rev8 1798165917
+// rev9 1798166034
+// rev10 1798166062
+// rev11 1798166186
+// rev12 1798166311
+// rev13 1798166422
+// revB2 1798166532
+// revC2 1798166631
+// rev20 1798183417
+// rev21 1798183529
+// rev22 1798183632
+// rev23 1798183738
+// rev30 1798185543
+// rev31 1798186035
+// rev40 1798187675
+// rev41 1798187860
+// rev50 1798189151
+// rev60 1798228727

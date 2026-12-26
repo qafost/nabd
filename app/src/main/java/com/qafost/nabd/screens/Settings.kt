@@ -281,16 +281,101 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
             Divider()
 
             GroupLabel("عام")
-            NavRow("المواقيت", "طريقة الحساب: رابطة العالم الإسلامي") { methodOpen = !methodOpen }
+            val place = remember { com.qafost.nabd.data.Places.saved(context) }
+            fun reload() {
+                scope.launch {
+                    state.prayer = com.qafost.nabd.data.PrayerApi.load(
+                        context,
+                        com.qafost.nabd.data.Places.saved(context),
+                        force = true,
+                        method = state.prefs.calcMethod,
+                        school = state.prefs.asrSchool,
+                        tune = state.prefs.tuneParam(),
+                    )
+                }
+            }
+            val methodName = when (state.prefs.calcMethod) {
+                5 -> "الهيئة المصرية العامة للمساحة"
+                3 -> "رابطة العالم الإسلامي"
+                4 -> "أم القرى (مكة المكرمة)"
+                1 -> "جامعة العلوم الإسلامية بكراتشي"
+                else -> "طريقة ${state.prefs.calcMethod}"
+            }
+            NavRow("طريقة الحساب", methodName) { methodOpen = !methodOpen }
             if (methodOpen) {
-                Text(
-                    "طريقة الحساب تُطلب من aladhan (method=5) لمدينة القاهرة.",
-                    color = c.dim,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
-                )
+                listOf(
+                    5 to "الهيئة المصرية العامة للمساحة",
+                    3 to "رابطة العالم الإسلامي",
+                    4 to "أم القرى (مكة المكرمة)",
+                    1 to "جامعة العلوم الإسلامية بكراتشي",
+                ).forEach { (m, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            state.prefs.calcMethod = m
+                            methodOpen = false
+                            reload()
+                        }.padding(vertical = 12.dp),
+                    ) {
+                        Text(
+                            (if (state.prefs.calcMethod == m) "✓ " else "") + label,
+                            color = if (state.prefs.calcMethod == m) Pink else c.dim,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
+                }
                 Divider()
             }
+            NavRow("مذهب العصر", if (state.prefs.asrSchool == 1) "حنفي (ظل مثليه)" else "شافعي (ظل مثله)") {
+                state.prefs.asrSchool = if (state.prefs.asrSchool == 1) 0 else 1
+                reload()
+            }
+            Text(
+                if (place != null) {
+                    "المواقيت محسوبة على ${place.label} بطريقة $methodName من إحداثيات جهازك."
+                } else {
+                    "لسه مفيش موقع — المواقيت على القاهرة بطريقة $methodName. اسمح بصلاحية الموقع وافتح التطبيق تاني."
+                },
+                color = c.dim,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+            )
+            GroupLabel("ضبط الدقايق")
+            listOf(
+                "fajr" to "الفجر", "sunrise" to "الشروق", "dhuhr" to "الظهر",
+                "asr" to "العصر", "maghrib" to "المغرب", "isha" to "العشاء",
+            ).forEach { (key, name) ->
+                val t = state.prefs.tune(key)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(name, color = c.text, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp))
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "−",
+                        color = if (t > -30) c.text else c.dim,
+                        fontSize = 20.sp,
+                        modifier = Modifier.clickable {
+                            state.prefs.setTune(key, t - 1); reload()
+                        }.padding(horizontal = 14.dp),
+                    )
+                    Text(
+                        if (t > 0) "+$t" else "$t",
+                        color = if (t == 0) c.dim else Pink,
+                        fontSize = 13.sp,
+                    )
+                    Text(
+                        "+",
+                        color = if (t < 30) c.text else c.dim,
+                        fontSize = 20.sp,
+                        modifier = Modifier.clickable {
+                            state.prefs.setTune(key, t + 1); reload()
+                        }.padding(horizontal = 14.dp),
+                    )
+                }
+            }
+            Divider()
 
             GroupLabel("التحديثات")
             Row(

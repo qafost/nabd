@@ -191,7 +191,15 @@ fun TimesScreen(state: AppState, onBack: () -> Unit, onEditIqama: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             Text(
-                "التوقيت حسب الهيئة المصرية العامة للمساحة · القاهرة",
+                "التوقيت حسب ${
+                    when (state.prefs.calcMethod) {
+                        5 -> "الهيئة المصرية العامة للمساحة"
+                        3 -> "رابطة العالم الإسلامي"
+                        4 -> "أم القرى"
+                        1 -> "جامعة العلوم الإسلامية بكراتشي"
+                        else -> "طريقة ${state.prefs.calcMethod}"
+                    }
+                } · ${state.prayer?.city ?: "القاهرة"}",
                 color = c.dim.copy(alpha = 0.7f),
                 fontFamily = Plex,
                 fontSize = 10.sp,

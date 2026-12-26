@@ -100,7 +100,7 @@ fun DayScreen(
                     Spacer(Modifier.height(4.dp))
                     Row(Modifier.clickable { onOpenTimes() }, verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "القاهرة",
+                            day?.city ?: "القاهرة",
                             color = c.text,
                             fontFamily = Plex,
                             fontSize = 26.sp,
