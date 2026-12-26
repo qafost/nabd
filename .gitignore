@@ -9,3 +9,12 @@
 .cxx
 local.properties
 app/build/
+
+# --- signing material: never commit ---
+keystore.properties
+signing.properties
+*.jks
+*.keystore
+*.keystore.*
+*.p12
+*.pfx
