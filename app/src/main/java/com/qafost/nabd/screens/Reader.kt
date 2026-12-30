@@ -68,6 +68,8 @@ import com.qafost.nabd.ui.TopBar
 
 @Composable
 fun ReaderScreen(state: AppState, surah: Int, onBack: () -> Unit) {
+    LaunchedEffect(surah) { state.prefs.lastSurah = surah }
+
     val c = NabdTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

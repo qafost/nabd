@@ -25,7 +25,7 @@ class UpgradeKeepsDataTest {
     /** Exactly the keys shipped in 1.9.2. Do not edit without a migration. */
     private val frozenKeys = setOf(
         "accent", "adhan", "adhan_for", "adhan_pre", "adhan_sound", "adhkar_counts", "adhkar_day", "adhkar_notify",
-        "best_streak", "dua_today", "favorites", "khatma", "last_complete", "quality",
+        "best_streak", "dua_today", "favorites", "khatma", "last_complete", "last_surah", "quality",
         "quran_pages_today", "reciter", "streak", "tasbih_count", "tasbih_target",
         "tasbih_today", "tasbih_total", "theme_mode", "today_day", "tour_done", "vibration",
         "voice_asked", "voice_gender", "voice_heard", "voice_on", "wifi_only", "wird_days",
@@ -97,6 +97,7 @@ class UpgradeKeepsDataTest {
         prefs.bestStreak = 1
         prefs.lastComplete = "2026-12-23"
         prefs.tasbihTotal = 3
+        prefs.lastSurah = 18
         prefs.saveAdhkarCounts("2026-12-23", "morning", intArrayOf(1, 2))
         prefs.markHeard("home")
 

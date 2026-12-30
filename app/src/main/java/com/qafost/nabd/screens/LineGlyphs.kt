@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** طقم أيقونات خط رفيع، مرسوم على شبكة ٢٤×٢٤ بحواف ونهايات مدورة. */
-enum class Glyph { Home, Book, List, Compass, More }
+enum class Glyph { Home, Book, List, Compass, More, Clock, Beads, Grid }
 
 /**
  * أيقونة خطية رفيعة (سمك ١٫٦ للخامل و٢ للتبويب النشط) بحواف مدورة،
@@ -115,6 +115,44 @@ fun LineGlyph(glyph: Glyph, tint: Color, size: Dp, active: Boolean = false) {
                 listOf(6.2f, 12f, 17.8f).forEach { x ->
                     drawCircle(tint, radius = 1.45f * s, center = Offset(x * s, 12f * s))
                 }
+            }
+
+            Glyph.Clock -> {
+                // المواقيت: دايرة بعقارب
+                drawCircle(tint, radius = 8.4f * s, center = Offset(12f * s, 12f * s), style = stroke)
+                drawLine(tint, Offset(12f * s, 7.2f * s), Offset(12f * s, 12f * s), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(tint, Offset(12f * s, 12f * s), Offset(15.2f * s, 14f * s), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+
+            Glyph.Beads -> {
+                // التسبيح: سلسلة سبحة
+                drawCircle(tint, radius = 7.2f * s, center = Offset(12f * s, 13.4f * s), style = stroke)
+                drawCircle(tint, radius = 1.5f * s, center = Offset(12f * s, 4.6f * s))
+                drawPath(
+                    path {
+                        moveTo(9.6f * s, 13.4f * s)
+                        cubicTo(9.6f * s, 11.9f * s, 10.7f * s, 10.9f * s, 12f * s, 10.9f * s)
+                        cubicTo(13.3f * s, 10.9f * s, 14.4f * s, 11.9f * s, 14.4f * s, 13.4f * s)
+                    },
+                    tint, style = stroke,
+                )
+            }
+
+            Glyph.Grid -> {
+                // المزيد: أربع خلايا وخانة زيادة
+                listOf(3.8f, 13.4f).forEach { x ->
+                    listOf(3.8f, 13.4f).forEach { y ->
+                        drawRoundRect(
+                            tint,
+                            topLeft = Offset(x * s, y * s),
+                            size = androidx.compose.ui.geometry.Size(6.2f * s, 6.2f * s),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.8f * s),
+                            style = stroke,
+                        )
+                    }
+                }
+                drawLine(tint, Offset(16.9f * s, 14.2f * s), Offset(16.9f * s, 20.4f * s), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(tint, Offset(13.8f * s, 17.3f * s), Offset(20.0f * s, 17.3f * s), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
         }
     }

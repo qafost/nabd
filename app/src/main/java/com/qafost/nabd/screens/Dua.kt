@@ -68,14 +68,15 @@ fun DuaScreen(state: AppState, onBack: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
         ) {
             NabdCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("ختمتك", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Mono("$page / 604", Pink, 11)
+                        Mono("$page / ٦٠٤".arabicDigits(), Pink, 11)
                     }
                     Spacer(Modifier.height(14.dp))
                     Box(Modifier.fillMaxWidth().height(4.dp).background(c.line)) {
@@ -83,7 +84,7 @@ fun DuaScreen(state: AppState, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("صفحة $page من 604", color = c.dim, fontSize = 12.sp)
+                        Text("صفحة $page من ٦٠٤".arabicDigits(), color = c.dim, fontSize = 12.sp)
                         Spacer(Modifier.weight(1f))
                         Box(
                             Modifier
@@ -119,7 +120,7 @@ fun DuaScreen(state: AppState, onBack: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text("ورد اليوم", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Mono("الملك · 3 من 10 آيات", c.dim, 10)
+                    Mono("الملك · ٣ من ١٠ آيات", c.dim, 10)
                 }
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = c.dim, modifier = Modifier.size(18.dp))
             }

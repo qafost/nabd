@@ -51,6 +51,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.qafost.nabd.ui.Kufi
+import com.qafost.nabd.ui.Plex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -304,8 +308,8 @@ fun QiblaScreen(state: AppState, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(
             title = "القبلة",
+            subtitle = day?.city ?: "القاهرة",
             onBack = onBack,
-            actions = { RoundIconButton(Icons.Rounded.LocationOn, size = 38.dp, tint = c.dim) {} },
         )
 
         Column(
@@ -313,6 +317,9 @@ fun QiblaScreen(state: AppState, onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+            ) {
             Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val radius = size.minDimension / 2f
@@ -352,14 +359,32 @@ fun QiblaScreen(state: AppState, onBack: () -> Unit) {
                         drawCircle(color = Pink, radius = 9f, center = center)
                     }
                 }
-                Text("N", color = c.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 26.dp))
-                Text("S", color = c.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp))
-                Text("E", color = c.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 26.dp))
-                Text("W", color = c.dim, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 26.dp))
+                Text("شمال", color = c.dim, fontSize = 11.sp, fontFamily = Kufi, modifier = Modifier.align(Alignment.TopCenter).padding(top = 26.dp))
+                Text("جنوب", color = c.dim, fontSize = 11.sp, fontFamily = Kufi, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp))
+                Text("شرق", color = c.dim, fontSize = 11.sp, fontFamily = Kufi, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 26.dp))
+                Text("غرب", color = c.dim, fontSize = 11.sp, fontFamily = Kufi, modifier = Modifier.align(Alignment.CenterStart).padding(start = 26.dp))
+            }
             }
 
             Spacer(Modifier.height(30.dp))
-            Text("${bearing.toInt()}°", color = c.text, fontSize = 52.sp, fontFamily = Mono, fontWeight = FontWeight.Bold)
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+            ) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = c.text, fontSize = 48.sp, fontFamily = Kufi, fontWeight = FontWeight.Bold,
+                        ),
+                    ) { append("${bearing.toInt()}") }
+                    withStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = c.dim, fontSize = 20.sp, fontFamily = Plex,
+                        ),
+                    ) { append("°") }
+                },
+            )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 "الكعبة · ${"%,d".format(distance.toInt())} كم",
@@ -374,7 +399,7 @@ fun QiblaScreen(state: AppState, onBack: () -> Unit) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Pink))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "وجّه أعلى الشاشة ناحية الشمال، ثم لف الجهاز حتى تصطف النقطة الوردية.",
+                    "وجّه أعلى الشاشة ناحية الشمال، ثم لف الجهاز حتى تصطف النقطة الخضراء.",
                     color = c.dim,
                     fontSize = 13.sp,
                     lineHeight = 22.sp,

@@ -51,6 +51,7 @@ import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.Pink
 import com.qafost.nabd.ui.Kufi
 import com.qafost.nabd.ui.PillTab
+import com.qafost.nabd.ui.Tok
 import com.qafost.nabd.ui.TopBar
 
 @Composable
@@ -128,9 +129,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
 
         Column(
             Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 24.dp),
         ) {
             GroupLabel("الاستماع")
             NavRow("القارئ", Playback.reciter.name) { reciterOpen = true }
@@ -340,6 +341,31 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
             )
+            // إذن الأذان الدقيق + استثناء البطارية (شاومي وغيرها)
+            val am = context.getSystemService(android.app.AlarmManager::class.java)
+            val exactOk = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || (am?.canScheduleExactAlarms() ?: false)
+            val pm = context.getSystemService(android.os.PowerManager::class.java)
+            val batteryOk = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+            NavRow("أذان في الميعاد بالظبط", if (exactOk) "مفعّل" else "محتاج إذن — اضغط") {
+                if (!exactOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                .setData(android.net.Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                }
+            }
+            NavRow("الأذان والتطبيق مقفول", if (batteryOk) "مسموح" else "محتاج استثناء — اضغط") {
+                if (!batteryOk) {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                                .setData(android.net.Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                }
+            }
             GroupLabel("ضبط الدقايق")
             listOf(
                 "fajr" to "الفجر", "sunrise" to "الشروق", "dhuhr" to "الظهر",
@@ -516,7 +542,7 @@ private fun AdhanPermissions() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Pink, fontSize = 14.sp)
+                Text(title, color = Tok.warn, fontSize = 14.sp)
                 Text(why, color = NabdTheme.colors.dim, fontSize = 11.sp)
             }
             Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = Pink)

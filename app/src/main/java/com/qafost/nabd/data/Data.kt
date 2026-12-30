@@ -395,7 +395,7 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putInt("khatma", v.coerceIn(0, 604)).commit(); saved() }
 
     var accent: String
-        get() = sp.getString("accent", "pink") ?: "pink"
+        get() = sp.getString("accent", "green") ?: "green"
         set(v) { sp.edit().putString("accent", v).commit(); saved() }
 
     /** "dark", "light" or "auto". */
@@ -529,6 +529,11 @@ class Prefs(context: Context) {
     var quranPagesToday: Int
         get() = sp.getInt("quran_pages_today", 0)
         set(v) { sp.edit().putInt("quran_pages_today", v).commit(); saved() }
+
+    /** آخر سورة فتحها القارئ — بيبني عليها سطر «كمّل من حيث وقفت» في شاشة القرآن. */
+    var lastSurah: Int
+        get() = sp.getInt("last_surah", 0)
+        set(v) { sp.edit().putInt("last_surah", v).commit(); saved() }
 
     var tasbihToday: Int
         get() = sp.getInt("tasbih_today", 0)

@@ -8,6 +8,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,13 @@ import com.qafost.nabd.ui.NabdCard
 import com.qafost.nabd.ui.NabdTheme
 import com.qafost.nabd.ui.PillTab
 import com.qafost.nabd.ui.Pink
+import com.qafost.nabd.ui.Plex
+import com.qafost.nabd.ui.Kufi
+import com.qafost.nabd.ui.Naskh
+import com.qafost.nabd.ui.Tok
+import com.qafost.nabd.ui.AccentButton
+import com.qafost.nabd.ui.GhostButton
+import com.qafost.nabd.ui.Rule
 import com.qafost.nabd.ui.RoundIconButton
 import com.qafost.nabd.ui.TopBar
 
@@ -104,7 +113,7 @@ fun Ring(
 
 @Composable
 fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit, onBack: (() -> Unit)? = null) {
-    val c = NabdTheme.colors
+    val t = Tok
     val context = LocalContext.current
     val items = state.adhkar
     var evening by remember { mutableStateOf(false) }
@@ -116,9 +125,15 @@ fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit, onBack: (() -> Unit)
         mutableStateOf(IntArray(items.size) { saved.getOrElse(it) { 0 } })
     }
 
+    if (items.isEmpty()) {
+        Box(Modifier.fillMaxSize().background(t.bg), contentAlignment = Alignment.Center) {
+            Text("مفيش أذكار محمّلة", color = t.dim, fontFamily = Plex, fontSize = 14.sp)
+        }
+        return
+    }
+
     val item = items[index.coerceIn(0, items.lastIndex)]
     val done = counts.getOrElse(index) { 0 }
-    val fraction = if (item.repeat > 0) done.toFloat() / item.repeat else 0f
 
     fun bump() {
         if (done < item.repeat) {
@@ -128,208 +143,147 @@ fun AdhkarScreen(state: AppState, onOpenTasbih: () -> Unit, onBack: (() -> Unit)
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar(
-            title = "الأذكار",
-            actions = {
-                RoundIconButton(Icons.Rounded.BlurCircular, size = 38.dp, tint = c.dim) { onOpenTasbih() }
-            },
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Mono("%02d / %02d".format(index + 1, items.size), c.dim, 11)
+    Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("الأذكار", color = t.dim, fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillTab("الصباح", !evening) { evening = false }
-                PillTab("المساء", evening) { evening = true }
-            }
+            Text("حصن المسلم", color = t.dim2, fontFamily = Plex, fontSize = 11.sp)
         }
 
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(2.dp).background(c.line)) {
-                Box(Modifier.fillMaxWidth((index + 1).toFloat() / items.size).height(2.dp).background(Pink))
-            }
-        }
-
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            NabdCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("×${item.repeat}", color = c.dim, fontSize = 12.sp)
-                        Spacer(Modifier.weight(1f))
-                        Mono("DHIKR %02d".format(index + 1), Pink, 10)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = item.text,
-                        color = c.text,
-                        fontSize = 19.sp,
-                        lineHeight = 36.sp,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(26.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Ring(fraction = fraction, size = 168.dp, onClick = { bump() }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$done", color = c.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                        Mono("من ${item.repeat}", c.dim, 11)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(18.dp))
+        Text(
+            if (evening) "أذكار المساء" else "أذكار الصباح",
+            color = t.fg, fontFamily = Kufi, fontSize = 25.sp, lineHeight = 32.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("الذكر ${index + 1} من ${items.size}".arabicDigits(), color = t.dim, fontFamily = Plex, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
             Text(
-                "اضغط الدائرة للعدّ",
-                color = c.dim,
-                fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                "الصباح",
+                color = if (!evening) t.accent else t.dim2,
+                fontFamily = Plex, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { evening = false; index = 0 },
             )
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "المساء",
+                color = if (evening) t.accent else t.dim2,
+                fontFamily = Plex, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable { evening = true; index = 0 },
+            )
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Text(
-                    "السابق",
-                    color = c.dim,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable { index = (index - 1 + items.size) % items.size },
+                    item.text,
+                    color = t.fg, fontFamily = Naskh, fontSize = 20.sp, lineHeight = 42.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    items.indices.take(7).forEach { i ->
-                        Box(
-                            Modifier.size(if (i == index) 6.dp else 4.dp).clip(CircleShape)
-                                .background(if (i == index) Pink else c.line),
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "التالي",
-                    color = c.text,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable { index = (index + 1) % items.size },
-                )
+                Spacer(Modifier.height(14.dp))
+                Text("رواه مسلم", color = t.dim2, fontFamily = Plex, fontSize = 10.sp)
             }
         }
 
-        val next = items.getOrNull(index + 1)
-        if (next != null) {
-            Divider(Modifier.padding(horizontal = 20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Mono("التالي · %02d".format(index + 2), c.dim, 10)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        next.text,
-                        color = c.dim,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Mono("${next.repeat}×", c.dim, 10)
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).border(2.dp, t.soft, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("$done".arabicDigits(), color = t.accent, fontFamily = Kufi, fontSize = 19.sp) }
+            Spacer(Modifier.width(10.dp))
+            Text("من ${item.repeat}".arabicDigits(), color = t.dim, fontFamily = Plex, fontSize = 11.sp)
+        }
+
+        AccentButton("سبّحت", Modifier.fillMaxWidth(), height = 58.dp, onClick = { bump() })
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("السابق", Modifier.weight(1f), height = 48.dp) {
+                index = (index - 1 + items.size) % items.size
+            }
+            GhostButton("التالي", Modifier.weight(1f), height = 48.dp) {
+                index = (index + 1) % items.size
             }
         }
+        Spacer(Modifier.height(14.dp))
     }
 }
 
 @Composable
 fun TasbihScreen(state: AppState, onBack: () -> Unit) {
-    val c = NabdTheme.colors
+    val t = Tok
     val context = LocalContext.current
     var count by remember { mutableIntStateOf(state.prefs.tasbihCount) }
     var target by remember { mutableIntStateOf(state.prefs.tasbihTarget) }
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar(
-            title = "السبحة",
-            onBack = onBack,
-            actions = {
-                RoundIconButton(Icons.Rounded.Refresh, size = 38.dp, tint = c.dim) {
-                    count = 0
-                    state.prefs.tasbihCount = 0
-                }
-            },
-        )
+    Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("التسبيح", color = t.dim, fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            Text("اليوم ${state.prefs.tasbihToday}".arabicDigits(), color = t.dim2, fontFamily = Plex, fontSize = 11.sp)
+        }
 
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp),
+            Modifier.weight(1f).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Ring(fraction = count.toFloat() / target, size = 280.dp, stroke = 12.dp, onClick = {
-                count += 1
-                state.prefs.tasbihCount = count
-                state.prefs.tasbihToday = state.prefs.tasbihToday + 1
-                buzz(context, state.prefs.vibration)
-                if (count >= target) {
-                    BlobState.celebrate = true
-                    state.prefs.tasbihTotal = state.prefs.tasbihTotal + target
-                }
-            }) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$count", color = c.text, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-                    Mono("من $target", c.dim, 12)
-                }
-            }
-
-            Spacer(Modifier.height(34.dp))
+            Text("سُبْحَانَ الله", color = t.fg2, fontFamily = Kufi, fontSize = 19.sp)
             Text(
-                "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-                color = c.text,
-                fontSize = 24.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                "$count".arabicDigits(),
+                color = t.accent, fontFamily = Kufi, fontSize = 120.sp, lineHeight = 126.sp,
             )
-            Spacer(Modifier.height(26.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(1000, 100, 33).forEach { t ->
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .border(1.dp, if (t == target) Pink else c.line, RoundedCornerShape(50))
-                            .clickable {
-                                target = t
-                                state.prefs.tasbihTarget = t
-                            }
-                            .padding(horizontal = 22.dp, vertical = 10.dp),
-                    ) {
-                        Text("$t", color = if (t == target) Pink else c.dim, fontSize = 13.sp)
-                    }
+            Text("مرة في الجلسة دي", color = t.dim, fontFamily = Plex, fontSize = 11.sp)
+        }
+
+        Rule()
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf(33, 100, 1000).forEach { tg ->
+                val on = tg == target
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable {
+                        target = tg
+                        state.prefs.tasbihTarget = tg
+                    },
+                ) {
+                    Text("$tg".arabicDigits(), color = if (on) t.accent else t.dim, fontFamily = Kufi, fontSize = 18.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        when (tg) { 33 -> "تسبيح"; 100 -> "الهدف"; else -> "ختام" },
+                        color = if (on) t.accent else t.dim2, fontFamily = Plex, fontSize = 9.sp,
+                    )
                 }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
-                .height(56.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Pink)
-                .clickable {
-                    state.prefs.tasbihTotal = state.prefs.tasbihTotal + count
-                    count = 0
-                    state.prefs.tasbihCount = 0
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("أكمل", color = Color(0xFF08080A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        AccentButton("سبّح", Modifier.fillMaxWidth(), height = 60.dp) {
+            count += 1
+            state.prefs.tasbihCount = count
+            state.prefs.tasbihToday = state.prefs.tasbihToday + 1
+            buzz(context, state.prefs.vibration)
+            if (count >= target) {
+                BlobState.celebrate = true
+                state.prefs.tasbihTotal = state.prefs.tasbihTotal + target
+            }
         }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("تصفير", Modifier.weight(1f), height = 48.dp) {
+                count = 0
+                state.prefs.tasbihCount = 0
+            }
+            GhostButton("حفظ", Modifier.weight(1f), height = 48.dp) {
+                state.prefs.tasbihTotal = state.prefs.tasbihTotal + count
+                count = 0
+                state.prefs.tasbihCount = 0
+            }
+        }
+        Spacer(Modifier.height(14.dp))
     }
 }

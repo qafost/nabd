@@ -242,6 +242,22 @@ class BootReceiver : BroadcastReceiver() {
     }
 }
 
+/**
+ * تغيير التوقيت أو تعديل ساعة الجهاز بيخلّي المواعيد القديمة غلط: نعيد الجدولة فورًا.
+ */
+class TimeChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_TIMEZONE_CHANGED &&
+            action != Intent.ACTION_TIME_CHANGED &&
+            action != Intent.ACTION_DATE_CHANGED
+        ) return
+        val prefs = runCatching { Prefs(context) }.getOrNull() ?: return
+        val day = PrayerAlarms.savedDay(context) ?: return
+        runCatching { PrayerAlarms.reschedule(context, day, prefs) }
+    }
+}
+
 /** Small shared helper for the adhan and pre-adhan notifications. */
 object Notices {
     /**

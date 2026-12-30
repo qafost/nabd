@@ -73,6 +73,7 @@ import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
 import com.qafost.nabd.ui.Kufi
 import com.qafost.nabd.ui.NabdTheme
+import com.qafost.nabd.ui.Tok
 import com.qafost.nabd.ui.accentById
 import com.qafost.nabd.ui.setAccent
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,7 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
@@ -129,31 +131,95 @@ class AppState(context: Context) {
     }
 }
 
-/** سبلاش محلي: لوجو التطبيق على أسود، بيكبر ويبان في ~٤٠٠ms، ومجموعه أقل من ثانية ونص. */
+/**
+ * سبلاش «نبض» المتحرّك، بالأخضر: الموجة بتترسم لوحدها، بعد كده بتتلم جوّه دايرة،
+ * والدايرة بتكبر زوم لحد ما تغطّي الشاشة، وبعدها الرئيسية بتظهر فوقها.
+ * كله بالكود — مفيش فيديو ولا صورة، فمفيش أي بينك ومفيش وميض أول فريم.
+ */
 @androidx.compose.runtime.Composable
-private fun SplashLogo() {
-    val enter = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+internal fun SplashLogo() {
+    val t = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        enter.animateTo(1f, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        t.animateTo(1f, androidx.compose.animation.core.tween(1750, easing = androidx.compose.animation.core.LinearEasing))
     }
-    androidx.compose.foundation.layout.Box(
-        androidx.compose.ui.Modifier
-            .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black),
-        contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) {
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.qafost.nabd.R.drawable.ic_splash_icon),
-            contentDescription = null,
-            modifier = androidx.compose.ui.Modifier
-                .size(132.dp)
-                .graphicsLayer {
-                    val e = enter.value
-                    alpha = e
-                    scaleX = 0.88f + 0.12f * e
-                    scaleY = 0.88f + 0.12f * e
-                },
-        )
+    SplashPulse(t.value)
+}
+
+/** يرسم السبلاش عند تقدّم معيّن (٠ لـ ١) — منفصلة عن الأنيميشن عشان تترندر وتتراجع. */
+@androidx.compose.runtime.Composable
+internal fun SplashPulse(progress: Float) {
+    val accent = Tok.accent
+    val bg = Tok.bg
+    val fg = Tok.fg
+    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+        drawRect(bg)
+        val p = progress
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        // الموجة في مساحة ١٠٨×١٠٨ زي الأيقونة بالظبط
+        val unit = size.minDimension / 108f
+        fun wave(): androidx.compose.ui.graphics.Path {
+            fun x(v: Float) = cx + (v - 54f) * unit
+            fun y(v: Float) = cy + (v - 54f) * unit
+            return androidx.compose.ui.graphics.Path().apply {
+                moveTo(x(33.84f), y(58.56f))
+                cubicTo(x(43.08f), y(58.56f), x(45.60f), y(44.28f), x(54.00f), y(44.28f))
+                cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
+            }
+        }
+        val stroke = 7f * unit
+        // ٠.٠٠–٠.٤٢: الموجة بتترسم
+        // ٠.٤٢–٠.٦٤: بتصغر جوّه دايرة بترسم حواليها
+        // ٠.٦٤–١.٠٠: الدايرة بتكبر زوم وتغطّي الشاشة
+        val draw = (p / 0.42f).coerceIn(0f, 1f)
+        val shrink = ((p - 0.42f) / 0.22f).coerceIn(0f, 1f)
+        val zoom = ((p - 0.64f) / 0.36f).coerceIn(0f, 1f)
+
+        val waveScale = 1f - 0.45f * shrink
+        val ringR = (46f * unit) * (0.10f + 0.90f * shrink)
+        val discR = if (zoom > 0f) {
+            val base = 46f * unit
+            base + (kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat()) * zoom * zoom
+        } else 0f
+
+        // الدايرة الخضرا اللي بتكبر
+        if (zoom > 0f) {
+            drawCircle(color = accent, radius = discR, center = androidx.compose.ui.geometry.Offset(cx, cy))
+        } else if (shrink > 0f) {
+            drawCircle(
+                color = accent,
+                radius = ringR,
+                center = androidx.compose.ui.geometry.Offset(cx, cy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * unit),
+            )
+        }
+
+        // الموجة نفسها
+        if (zoom < 1f) {
+            val path = wave()
+            val measured = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+            val len = measured.length
+            val shown = androidx.compose.ui.graphics.Path()
+            if (draw > 0f && len > 0f) {
+                measured.getSegment(0f, len * draw, shown, true)
+            }
+            val waveColor = if (shrink > 0.55f) fg else accent
+            if (!shown.isEmpty) {
+                withTransform({
+                    scale(waveScale, waveScale, androidx.compose.ui.geometry.Offset(cx, cy))
+                }) {
+                    drawPath(
+                        path = shown,
+                        color = waveColor,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = stroke,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -266,9 +332,6 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
                             },
                     ) {
                         AppContent(s, onThemeMode = { themeMode = it }, openAdhan = openAdhan)
-                        if (!voiceAsked) {
-                            VoiceAskScreen(s.prefs) { voiceAsked = true }
-                        }
                     }
                 }
             }
@@ -328,7 +391,7 @@ internal fun SplashView(
         val cx = wPx / 2f
 
         val gradient = Brush.linearGradient(
-            colors = listOf(Color(0xFFFF5A8A), Color(0xFFFF2D78), Color(0xFFB03BF0)),
+            colors = listOf(Color(0xFF6FE0A8), Color(0xFF35C77A), Color(0xFF0F7A46)),
             start = Offset(0f, 0f),
             end = Offset(wPx, hPx),
         )
@@ -473,13 +536,14 @@ internal fun SplashView(
 
 @Composable
 internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdhan: String? = null) {
-    var tab by remember { mutableStateOf(0) }
+    // v3: the app opens on المواقيت, the prayer timeline, not on a landing screen.
+    var tab by remember { mutableStateOf(2) }
     var moreOpen by remember { mutableStateOf(false) }
     // The adhan notification opens the app straight onto the adhan screen for that prayer.
     var route by remember { mutableStateOf<Route>(if (openAdhan != null) Route.Athan(openAdhan) else Route.Tabs) }
     LaunchedEffect(openAdhan) { if (openAdhan != null) route = Route.Athan(openAdhan) }
     // The sky screen runs edge to edge, under the status bar; every other screen keeps its inset.
-    val skyHome = route is Route.Tabs && tab == 0
+    val skyHome = false
     val activity = LocalContext.current as? android.app.Activity
     val appContext = LocalContext.current.applicationContext
 
@@ -490,7 +554,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
 
     // Which recorded line explains the screen the user is on right now.
     val guideKey = when (val r = route) {
-        is Route.Tabs -> when (tab) { 0 -> "home"; 1 -> "adhkar"; 2 -> "prayer"; else -> "library" }
+        is Route.Tabs -> when (tab) { 0 -> "library"; 1 -> "adhkar"; 2 -> "prayer"; else -> "adhkar" }
         is Route.Adhkar -> "adhkar"
         is Route.Iqama -> "prayer"
         is Route.Times -> "prayer"
@@ -506,7 +570,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
 
     // مساحة الشريط العائم الحقيقية (ارتفاعه + حشوه + إنست النافي بار) + ١٦dp فاصل
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val barSpace = 76.dp + 12.dp + navInset + 16.dp
+    val barSpace = 65.dp + 18.dp + navInset + 16.dp
     Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
         Column(Modifier.fillMaxSize().then(if (skyHome) Modifier else Modifier.statusBarsPadding())) {
             com.qafost.nabd.updates.UpdateBanner()
@@ -517,20 +581,21 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             ) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
-                        0 -> com.qafost.nabd.screens.SkyScreen(
-                            state,
-                            onOpenSettings = { route = Route.Settings },
-                            onOpenTimes = { route = Route.Times },
-                            bottomInset = 0.dp,
-                            sheetBottomGap = barSpace,
-                        )
-                        1 -> LibraryScreen(
+                        0 -> LibraryScreen(
                             state,
                             onOpenReader = { route = Route.Reader(it) },
                             onOpenSettings = { route = Route.Settings },
                             startTab = 0,
                         )
-                        else -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = { route = Route.Tabs })
+                        1 -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = {})
+                        2 -> com.qafost.nabd.screens.HomeTimes(
+                            state,
+                            onOpenQibla = { route = Route.Qibla },
+                            onPlayAdhan = { state.prayer?.next()?.prayer?.key?.let { route = Route.Athan(it) } },
+                            onEditIqama = { route = Route.Iqama },
+                            onOpenSettings = { route = Route.Settings },
+                        )
+                        else -> TasbihScreen(state, onBack = {})
                     }
                     is Route.Times -> TimesScreen(state, onBack = { route = Route.Tabs }, onEditIqama = { route = Route.Iqama })
                     is Route.Iqama -> IqamaScreen(state, onBack = { route = Route.Times })
@@ -554,24 +619,11 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             }
             if (route !is Route.Tabs) Box(Modifier.navigationBarsPadding())
         }
-        // الشريط عائم فوق المحتوى، مش تحته، عشان السما والمسجد يفضلوا باينين وراه.
-        if (route is Route.Tabs || route is Route.Qibla) {
-            val sky = state.prayer?.next()?.let { com.qafost.nabd.screens.Sky.of(it.prayer.key) }
-                ?: com.qafost.nabd.screens.Sky.NIGHT
-            val barTint = if (route is Route.Tabs && tab == 0) {
-                com.qafost.nabd.screens.skyTint(sky)
-            } else {
-                Color(0xFF133A61)
-            }
-            val barSelected = when {
-                route is Route.Qibla -> 3
-                route is Route.Tabs -> tab
-                else -> -1
-            }
+        // الشريط عائم فوق المحتوى: كبسولة واحدة، خمس محطات، بحد شعري ومن غير شادو.
+        if (route is Route.Tabs) {
             Column(Modifier.align(Alignment.BottomCenter)) {
                 if (moreOpen) {
-                    com.qafost.nabd.screens.MorePanel(
-                        tint = barTint,
+                    com.qafost.nabd.screens.MoreSheet(
                         onPick = { key ->
                             moreOpen = false
                             route = when (key) {
@@ -583,16 +635,15 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                         },
                     )
                 }
-                com.qafost.nabd.screens.FloatingBar(
-                    selected = barSelected,
-                    tint = barTint,
+                com.qafost.nabd.screens.CapsuleBar(
+                    selected = tab,
                     onSelect = { i ->
-                        when (i) {
-                            0 -> { route = Route.Tabs; tab = 0; moreOpen = false }
-                            1 -> { route = Route.Tabs; tab = 1; moreOpen = false }
-                            2 -> { route = Route.Tabs; tab = 2; moreOpen = false }
-                            3 -> { route = Route.Qibla; moreOpen = false }
-                            else -> moreOpen = !moreOpen
+                        if (i == 4) {
+                            moreOpen = !moreOpen
+                        } else {
+                            route = Route.Tabs
+                            tab = i
+                            moreOpen = false
                         }
                     },
                 )

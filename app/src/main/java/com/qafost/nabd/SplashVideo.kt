@@ -67,7 +67,7 @@ internal fun SplashVideo(onCovered: () -> Unit, onDone: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFFFE5285), Color(0xFFFD2F78), Color(0xFFBF37D7)),
+                    listOf(Color(0xFF6FE0A8), Color(0xFF35C77A), Color(0xFF0F7A46)),
                 ),
             ),
     ) {

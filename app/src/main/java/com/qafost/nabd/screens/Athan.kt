@@ -102,7 +102,7 @@ fun AthanScreen(
             Text("الإقامة بعد", color = c.dim, fontFamily = Plex, fontSize = 14.sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${left / 60}:${"%02d".format(left % 60)}".arabicDigits(),
+                "${left / 60}:${"%02d".format(left % 60)}",
                 color = Pink,
                 fontFamily = Plex,
                 fontSize = 64.sp,

@@ -38,16 +38,24 @@ class LaunchSmokeTest {
         )
         view.layout(0, 0, w, h)
 
-        // أول إطار: السبلاش (لازم يرسم من غير ما يقع)
+        // أول إطار: السبلاش (لازم يرسم من غير ما يقع) — وبنحفظه للمراجعة البصرية
         ShadowLooper.idleMainLooper()
-        view.draw(Canvas(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)))
+        val splash = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(splash))
+        java.io.File(System.getProperty("java.io.tmpdir"), "splash-frame.png").outputStream().use {
+            splash.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
 
         // بعد ١.٢ ثانية: السبلاش خلص، المفروض نوصل لصفحة المواقيت
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1300))
         ShadowLooper.idleMainLooper()
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1300))
         ShadowLooper.idleMainLooper()
-        view.draw(Canvas(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)))
+        val home = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(home))
+        java.io.File(System.getProperty("java.io.tmpdir"), "launch-home.png").outputStream().use {
+            home.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
 
         // لو وصلنا هنا من غير استثناء يبقى التطبيق فتح ورسم. الباقي تأكيد إن فيه محتوى.
         assertTrue("view has size", view.width > 0 && view.height > 0)

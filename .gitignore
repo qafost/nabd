@@ -1,20 +1,11 @@
-*.iml
 .gradle/
-/local.properties
-.idea/
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+build/
 app/build/
-
-# --- signing material: never commit ---
-keystore.properties
-signing.properties
+local.properties
 *.jks
 *.keystore
-*.keystore.*
-*.p12
-*.pfx
+signing.properties
+nabd-signing.properties
+.idea/
+*.iml
+captures/

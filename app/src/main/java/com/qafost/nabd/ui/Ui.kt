@@ -138,6 +138,16 @@ fun TopBar(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (title != null) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Kufi)
+                if (subtitle != null) {
+                    Text(subtitle, color = c.dim, fontSize = 11.sp, fontFamily = Kufi)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        actions()
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(
@@ -148,18 +158,6 @@ fun TopBar(
                 )
             }
         }
-        if (title != null) {
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Kufi)
-                if (subtitle != null) {
-                    Text(subtitle, color = c.dim, fontSize = 11.sp, fontFamily = Kufi)
-                }
-            }
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
-        Spacer(Modifier.width(4.dp))
-        actions()
     }
 }
 
