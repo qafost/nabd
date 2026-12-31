@@ -79,7 +79,6 @@ class MainActivity : ComponentActivity() {
         // Everything that is not needed for the first frame happens after it.
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { AdhkarNotifications.schedule(applicationContext, Prefs(applicationContext).adhkarNotify) }
-            runCatching { com.qafost.nabd.updates.IconSwitcher.apply(applicationContext, Prefs(applicationContext).accent) }
             // Look for a newer release on open and every six hours, even when the app is closed.
             runCatching { UpdateWorker.schedule(applicationContext) }
             runCatching { UpdateCenter.check(applicationContext) }

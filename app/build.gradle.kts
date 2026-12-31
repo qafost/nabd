@@ -18,8 +18,8 @@ android {
         applicationId = "com.qafost.nabd"
         minSdk = 24
         targetSdk = 34
-        versionCode = 222
-        versionName = "1.11.18"
+        versionCode = 223
+        versionName = "1.11.19"
     }
 
     signingConfigs {
@@ -86,4 +86,38 @@ dependencies {
     debugImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.json:json:20240303")
+}
+
+/**
+ * حارس مدخل التطبيق: البيلد بيقف لو الـmanifest المدموج مفيهوش أي component بـMAIN + LAUNCHER
+ * مفعّل. الباج ده حصل فعلاً (التطبيق اتثبت من غير أي أيقونة في الشاشة) فمينفعش يعدي تاني.
+ */
+val verifyLauncherEntry by tasks.registering {
+    dependsOn("processReleaseMainManifest")
+    doLast {
+        val root = layout.buildDirectory.dir("intermediates").get().asFile
+        val manifests = root.walkTopDown()
+            .filter { it.isFile && it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest") }
+            .toList()
+        if (manifests.isEmpty()) throw GradleException("verifyLauncherEntry: مفيش merged manifest — مش قادر أتحقق.")
+        val text = manifests.maxByOrNull { it.lastModified() }!!.readText()
+        val hasMain = text.contains("android.intent.action.MAIN")
+        val hasLauncher = text.contains("android.intent.category.LAUNCHER")
+        if (!hasMain || !hasLauncher) {
+            throw GradleException("verifyLauncherEntry: مفيش MAIN/LAUNCHER في المانيفست المدموج — التطبيق هيتثبت من غير أيقونة.")
+        }
+        // لازم يبقى فيه component واحد على الأقل مش متعطّل بيحمل الفلتر ده
+        val enabledLauncher = Regex(
+            """<(activity|activity-alias)[^>]*?android:enabled="true"[^>]*?>[\s\S]{0,800}?android.intent.category.LAUNCHER""",
+        ).containsMatchIn(text) || Regex(
+            """<(activity|activity-alias)(?:(?!android:enabled="false")[^>])*?>[\s\S]{0,800}?android.intent.category.LAUNCHER""",
+        ).containsMatchIn(text)
+        if (!enabledLauncher) {
+            throw GradleException("verifyLauncherEntry: كل مداخل التطبيق متعطّلة — مفيش أيقونة هتظهر على الشاشة.")
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
+    dependsOn(verifyLauncherEntry)
 }

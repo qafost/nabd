@@ -251,7 +251,6 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                             .clickable {
                                 state.prefs.accent = accent.id
                                 com.qafost.nabd.ui.setAccent(accent, darkNow)
-                                com.qafost.nabd.updates.IconSwitcher.apply(context, accent.id)
                             },
                     )
                 }

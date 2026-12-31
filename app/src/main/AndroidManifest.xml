@@ -29,59 +29,16 @@
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-            android:theme="@style/Theme.Nabd.Splash" />
-
-        <activity-alias
-            android:name=".IconGreen"
-            android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher_green"
-            android:roundIcon="@mipmap/ic_launcher_green"
-            android:enabled="false"
-            android:exported="true">
+            android:theme="@style/Theme.Nabd.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
-            android:name=".IconGold"
-            android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher_gold"
-            android:roundIcon="@mipmap/ic_launcher_gold"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
 
-        <activity-alias
-            android:name=".IconNavy"
-            android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher_navy"
-            android:roundIcon="@mipmap/ic_launcher_navy"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
 
-        <activity-alias
-            android:name=".IconMaroon"
-            android:targetActivity=".MainActivity"
-            android:icon="@mipmap/ic_launcher_maroon"
-            android:roundIcon="@mipmap/ic_launcher_maroon"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+
 
         <receiver
             android:name=".notify.TimeChangeReceiver"
