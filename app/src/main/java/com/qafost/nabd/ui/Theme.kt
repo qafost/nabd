@@ -204,7 +204,10 @@ private fun typography() = Typography(
 @Composable
 fun NabdTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     val palette = if (dark) DarkPalette else LightPalette
-    CompositionLocalProvider(LocalPalette provides palette, LocalTok provides if (dark) TokDark else TokLight) {
+    // الـaccent بيتغيّر وقت التشغيل، فالتوكنز بتتبني من اللون الحالي مش من قيمة ثابتة
+    val base = if (dark) TokDark else TokLight
+    val live = base.copy(accent = Pink, onAccent = if (dark) Color(0xFF04120B) else Color(0xFFFFFFFF))
+    CompositionLocalProvider(LocalPalette provides palette, LocalTok provides live) {
         MaterialTheme(
             colorScheme = if (dark) darkColorScheme(
                 primary = Pink, background = palette.bg, surface = palette.card,

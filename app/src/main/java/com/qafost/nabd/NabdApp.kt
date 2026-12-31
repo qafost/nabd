@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,6 +74,7 @@ import com.qafost.nabd.screens.TasbihScreen
 import com.qafost.nabd.ui.BottomBar
 import com.qafost.nabd.ui.Kufi
 import com.qafost.nabd.ui.NabdTheme
+import com.qafost.nabd.ui.Plex
 import com.qafost.nabd.ui.Tok
 import com.qafost.nabd.ui.accentById
 import com.qafost.nabd.ui.setAccent
@@ -132,87 +134,78 @@ class AppState(context: Context) {
 }
 
 /**
- * سبلاش «نبض» المتحرّك، بالأخضر: الموجة بتترسم لوحدها، بعد كده بتتلم جوّه دايرة،
- * والدايرة بتكبر زوم لحد ما تغطّي الشاشة، وبعدها الرئيسية بتظهر فوقها.
- * كله بالكود — مفيش فيديو ولا صورة، فمفيش أي بينك ومفيش وميض أول فريم.
+ * سبلاش «نبض» — نفس حركة فيديو الهوية المعتمد، بس **بالكود وبألوان التطبيق الحالية**:
+ * اللوجو بيترسم ← دايرة بتنوّر حواليه ← «نبض» بتنزل تحته ← بانل أبيض بيدخل بمنحنى ويغطّي الشاشة.
+ * مفيش أي لون ثابت هنا: التدرّج كله متحسوب من accent الحالي، فأي تغيير في لون التطبيق
+ * بينعكس على السبلاش في نفس اللحظة. اللوجو والاسم أبيض على طول.
  */
 @androidx.compose.runtime.Composable
 internal fun SplashLogo() {
     val t = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        t.animateTo(1f, androidx.compose.animation.core.tween(1750, easing = androidx.compose.animation.core.LinearEasing))
+        t.animateTo(1f, androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing))
     }
     SplashPulse(t.value)
 }
 
-/** يرسم السبلاش عند تقدّم معيّن (٠ لـ ١) — منفصلة عن الأنيميشن عشان تترندر وتتراجع. */
+/** يرسم السبلاش عند تقدّم معيّن (٠ لـ ١) بلون التطبيق الحالي — منفصلة عشان تترندر وتتراجع. */
 @androidx.compose.runtime.Composable
 internal fun SplashPulse(progress: Float) {
     val accent = Tok.accent
     val bg = Tok.bg
-    val fg = Tok.fg
-    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
-        drawRect(bg)
-        val p = progress
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        // الموجة في مساحة ١٠٨×١٠٨ زي الأيقونة بالظبط
-        val unit = size.minDimension / 108f
-        fun wave(): androidx.compose.ui.graphics.Path {
-            fun x(v: Float) = cx + (v - 54f) * unit
-            fun y(v: Float) = cy + (v - 54f) * unit
-            return androidx.compose.ui.graphics.Path().apply {
-                moveTo(x(33.84f), y(58.56f))
-                cubicTo(x(43.08f), y(58.56f), x(45.60f), y(44.28f), x(54.00f), y(44.28f))
-                cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
-            }
-        }
-        val stroke = 7f * unit
-        // ٠.٠٠–٠.٤٢: الموجة بتترسم
-        // ٠.٤٢–٠.٦٤: بتصغر جوّه دايرة بترسم حواليها
-        // ٠.٦٤–١.٠٠: الدايرة بتكبر زوم وتغطّي الشاشة
-        val draw = (p / 0.42f).coerceIn(0f, 1f)
-        val shrink = ((p - 0.42f) / 0.22f).coerceIn(0f, 1f)
-        val zoom = ((p - 0.64f) / 0.36f).coerceIn(0f, 1f)
+    val white = androidx.compose.ui.graphics.Color.White
 
-        val waveScale = 1f - 0.45f * shrink
-        val ringR = (46f * unit) * (0.10f + 0.90f * shrink)
-        val discR = if (zoom > 0f) {
-            val base = 46f * unit
-            base + (kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat()) * zoom * zoom
-        } else 0f
+    // التدرّج من اللون الحالي: فاتح فوق، غامق تحت — نفس إحساس تدرّج الهوية
+    val top = androidx.compose.ui.graphics.lerp(accent, white, 0.34f)
+    val mid = accent
+    val bottom = androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.Black, 0.34f)
 
-        // الدايرة الخضرا اللي بتكبر
-        if (zoom > 0f) {
-            drawCircle(color = accent, radius = discR, center = androidx.compose.ui.geometry.Offset(cx, cy))
-        } else if (shrink > 0f) {
-            drawCircle(
-                color = accent,
-                radius = ringR,
-                center = androidx.compose.ui.geometry.Offset(cx, cy),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * unit),
+    val p = progress
+    val draw = (p / 0.40f).coerceIn(0f, 1f)          // الموجة بتترسم
+    val glow = ((p - 0.30f) / 0.26f).coerceIn(0f, 1f) // الدايرة بتنوّر
+    val name = ((p - 0.50f) / 0.20f).coerceIn(0f, 1f) // الاسم بينزل
+    val panel = ((p - 0.70f) / 0.20f).coerceIn(0f, 1f) // البانل الأبيض بيدخل
+    val hold = p > 0.90f
+
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+        androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+            drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, mid, bottom)),
             )
-        }
-
-        // الموجة نفسها
-        if (zoom < 1f) {
-            val path = wave()
-            val measured = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
-            val len = measured.length
-            val shown = androidx.compose.ui.graphics.Path()
-            if (draw > 0f && len > 0f) {
-                measured.getSegment(0f, len * draw, shown, true)
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val unit = size.minDimension / 108f
+            fun wave(): androidx.compose.ui.graphics.Path {
+                fun x(v: Float) = cx + (v - 54f) * unit
+                fun y(v: Float) = cy + (v - 54f) * unit
+                return androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x(33.84f), y(58.56f))
+                    cubicTo(x(43.08f), y(58.56f), x(45.60f), y(44.28f), x(54.00f), y(44.28f))
+                    cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
+                }
             }
-            val waveColor = if (shrink > 0.55f) fg else accent
-            if (!shown.isEmpty) {
-                withTransform({
-                    scale(waveScale, waveScale, androidx.compose.ui.geometry.Offset(cx, cy))
-                }) {
+            // الدايرة اللي بتنوّر حوالين اللوجو
+            if (glow > 0f && panel <= 0f) {
+                val r = (46f * unit) * (0.35f + 0.65f * glow)
+                drawCircle(
+                    color = white.copy(alpha = 0.55f * (1f - glow)),
+                    radius = r,
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * unit),
+                )
+            }
+            // الموجة
+            if (panel < 1f) {
+                val path = wave()
+                val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                val shown = androidx.compose.ui.graphics.Path()
+                if (draw > 0f && m.length > 0f) m.getSegment(0f, m.length * draw, shown, true)
+                if (!shown.isEmpty) {
                     drawPath(
                         path = shown,
-                        color = waveColor,
+                        color = white,
                         style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = stroke,
+                            width = 7f * unit,
                             cap = androidx.compose.ui.graphics.StrokeCap.Round,
                             join = androidx.compose.ui.graphics.StrokeJoin.Round,
                         ),
@@ -220,6 +213,46 @@ internal fun SplashPulse(progress: Float) {
                 }
             }
         }
+
+        // «نبض» + السطر الصغير — أبيض، وبينزلوا تحت اللوجو
+        if (name > 0.01f) {
+            androidx.compose.foundation.layout.Column(
+                modifier = androidx.compose.ui.Modifier
+                    .align(androidx.compose.ui.Alignment.Center)
+                    .offset(y = (86 + 14 * (1f - name)).dp)
+                    .graphicsLayer { alpha = name },
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "نبض",
+                    color = white,
+                    fontFamily = Kufi,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "قرآنك في يومك",
+                    color = white.copy(alpha = 0.75f),
+                    fontFamily = Plex,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+        // البانل الأبيض في طبقة فوق النص، فبيغطي اللوجو والاسم طبيعي وهو داخل
+        if (panel > 0f || hold) {
+            androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                if (hold) {
+                    drawRect(white)
+                } else {
+                    val r = (kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.62f) * (panel * panel)
+                    drawCircle(color = white, radius = r, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                }
+            }
+        }
+        if (bg == androidx.compose.ui.graphics.Color.Unspecified) Unit
     }
 }
 
@@ -297,12 +330,12 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
     var covered by remember { mutableStateOf(false) }
     // HARD_CAP: the splash never keeps the user waiting longer than this, whatever is still loading.
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(2600)
+        kotlinx.coroutines.delay(2400)
         covered = true
     }
     // لو الفيديو مشتغلش لأي سبب، بنفكّ الشاشة على طول بدل ما نعلّق المستخدم
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(4000)
+        kotlinx.coroutines.delay(2600)
         splashDone = true
     }
     val homeEnter = remember { Animatable(0f) }
@@ -316,21 +349,8 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
                 // The splash draws underneath; the app fades and scales in on top of it while the
                 // covering circle finishes, so the home screen is already there when it lands.
                 if (!splashDone) {
-                    // سبلاش الهوية: فيديو ٣ ثواني بالأخضر، بيتقفل على الفريم الأبيض
-                    // وبعدها الرئيسية بتظهر فوقه — ولو الفيديو فشل، الأنيميشن بالكود بديل.
-                    var videoOk by remember { mutableStateOf(true) }
-                    if (videoOk) {
-                        SplashVideo(
-                            onCovered = { covered = true },
-                            onDone = { splashDone = true },
-                        )
-                        LaunchedEffect(Unit) {
-                            kotlinx.coroutines.delay(4200)
-                            if (!splashDone) { videoOk = false }
-                        }
-                    } else {
-                        SplashLogo()
-                    }
+                    // سبلاش الهوية بالكود: بيتحسب من لون التطبيق الحالي، فبيتغيّر معاه.
+                    SplashLogo()
                 }
                 val s = state
                 if (s != null) {
