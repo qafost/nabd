@@ -1,1 +1,1 @@
-{"version":"1.11.13","versionCode":217,"apk":"https://raw.githubusercontent.com/qafost/nabd/dl/nabd.apk","notes":"إصلاح كراش الفتح: السبلاش بقى بيستخدم لوجو vector بدل أيقونة adaptive. الحساب الأوفلاين محمي بـtry/catch."}
+{"version":"1.11.21","versionCode":225,"apk":"https://raw.githubusercontent.com/qafost/nabd/dl/nabd.apk","size":21183921,"notes":"سبلاش الهوية بالكود بيتبع لون التطبيق، أيقونة التطبيق رجعت للشاشة، تقويم أم القرى، خط واحد، والقرآن أوفلاين."}
