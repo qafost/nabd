@@ -297,11 +297,12 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
     var covered by remember { mutableStateOf(false) }
     // HARD_CAP: the splash never keeps the user waiting longer than this, whatever is still loading.
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(2500)
+        kotlinx.coroutines.delay(2600)
         covered = true
     }
+    // لو الفيديو مشتغلش لأي سبب، بنفكّ الشاشة على طول بدل ما نعلّق المستخدم
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(900)
+        kotlinx.coroutines.delay(4000)
         splashDone = true
     }
     val homeEnter = remember { Animatable(0f) }
@@ -315,7 +316,21 @@ fun NabdRoot(context: Context, onTheme: (Boolean) -> Unit = {}, openAdhan: Strin
                 // The splash draws underneath; the app fades and scales in on top of it while the
                 // covering circle finishes, so the home screen is already there when it lands.
                 if (!splashDone) {
-                    SplashLogo()
+                    // سبلاش الهوية: فيديو ٣ ثواني بالأخضر، بيتقفل على الفريم الأبيض
+                    // وبعدها الرئيسية بتظهر فوقه — ولو الفيديو فشل، الأنيميشن بالكود بديل.
+                    var videoOk by remember { mutableStateOf(true) }
+                    if (videoOk) {
+                        SplashVideo(
+                            onCovered = { covered = true },
+                            onDone = { splashDone = true },
+                        )
+                        LaunchedEffect(Unit) {
+                            kotlinx.coroutines.delay(4200)
+                            if (!splashDone) { videoOk = false }
+                        }
+                    } else {
+                        SplashLogo()
+                    }
                 }
                 val s = state
                 if (s != null) {
