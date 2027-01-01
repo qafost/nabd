@@ -613,6 +613,8 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
     var moreOpen by remember { mutableStateOf(false) }
     // The adhan notification opens the app straight onto the adhan screen for that prayer.
     var route by remember { mutableStateOf<Route>(if (openAdhan != null) Route.Athan(openAdhan) else Route.Tabs) }
+    // لما شاشة الأذان تفتح لوحدها أول مرة، «تمام» بترجّعه للمواقيت مش للإعدادات.
+    var alarmAuto by remember { mutableStateOf(false) }
     LaunchedEffect(openAdhan) { if (openAdhan != null) route = Route.Athan(openAdhan) }
     // The sky screen runs edge to edge, under the status bar; every other screen keeps its inset.
     val skyHome = false
@@ -649,6 +651,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             if (!com.qafost.nabd.notify.PrayerAlarms.exactAllowed(appContext) ||
                 !com.qafost.nabd.notify.PrayerAlarms.batteryAllowed(appContext)
             ) {
+                alarmAuto = true
                 route = Route.AlarmSetup
             }
         }
@@ -719,7 +722,10 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                         onThemeMode = onThemeMode,
                         onOpenAlarmSetup = { route = Route.AlarmSetup },
                     )
-                    is Route.AlarmSetup -> com.qafost.nabd.screens.AlarmSetupScreen(onClose = { route = Route.Settings })
+                    is Route.AlarmSetup -> com.qafost.nabd.screens.AlarmSetupScreen(onClose = {
+                        route = if (alarmAuto) Route.Tabs else Route.Settings
+                        alarmAuto = false
+                    })
                 }
             }
             if (route !is Route.Tabs) Box(Modifier.navigationBarsPadding())
