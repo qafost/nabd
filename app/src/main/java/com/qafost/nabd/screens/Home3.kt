@@ -3,6 +3,7 @@ package com.qafost.nabd.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,8 +98,15 @@ fun HomeTimes(
             .fillMaxSize()
             .background(
                 if (adhanKey == null) {
+                    // في وضع الخلفية المشهد هو مصدر النور الوحيد — نشيل التوهّج الأخضر
+                    // الدارك أسود بجد: مفيش تلوين أخضر للصفحة، والأخضر أكسنت بس
+                    val glow = when {
+                        base.bg == androidx.compose.ui.graphics.Color(0xFF000000) -> 0f
+                        sceneStyleOverride == 0 -> 0.16f
+                        else -> 0.05f
+                    }
                     Brush.verticalGradient(
-                        listOf(base.accent.copy(alpha = 0.16f), base.accent.copy(alpha = 0.05f), androidx.compose.ui.graphics.Color.Transparent),
+                        listOf(base.accent.copy(alpha = glow), base.accent.copy(alpha = glow * 0.3f), androidx.compose.ui.graphics.Color.Transparent),
                         startY = 0f,
                         endY = 900f,
                     )
@@ -113,7 +121,7 @@ fun HomeTimes(
         Canvas(Modifier.fillMaxWidth().height(132.dp)) {
             val step = 46f * density
             val r = 2.6f * density
-            val dotColor = if (adhanKey == null) base.accent else androidx.compose.ui.graphics.Color.White
+            val dotColor = if (adhanKey == null && base.bg != androidx.compose.ui.graphics.Color(0xFF000000)) base.accent else androidx.compose.ui.graphics.Color.White
             var y = 8f
             while (y < size.height) {
                 val fade = (1f - y / size.height).coerceIn(0f, 1f)
@@ -155,8 +163,11 @@ private fun HomeColumn(
     // مع الشاشة والليستة تاخد الباقي، مش إن الليستة تتصغّر لحد ما تختفي.
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // شاشة قصيرة؟ بنسكرول بدل ما نضغط كل حاجة لحد ما تتلخبط.
-    val compact = maxHeight < 700.dp
-    val heroH = if (compact) 240.dp else (maxHeight * 0.32f).coerceIn(170.dp, 250.dp)
+    // بنقيس من شاشة الجهاز نفسها، مش من قيد التخطيط (اللي بيطلع غلط جوه ComposeView)
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val compact = screenH < 700.dp
+    val sceneOn = sceneStyleOverride != 0
+    val heroH = if (compact) 250.dp else (maxHeight * if (sceneOn) 0.31f else 0.29f).coerceIn(200.dp, 248.dp)
     Column(
         Modifier.fillMaxSize()
             .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -187,6 +198,13 @@ private fun HomeColumn(
         Spacer(Modifier.height(14.dp))
         // الهيرو: القوس بيأطّر اسم الصلاة والعدّاد بس، ورجليه بتوقف فوق الأزرار
         Box(Modifier.fillMaxWidth().height(heroH)) {
+            val sceneKey = next?.prayer?.key ?: day?.times?.firstOrNull()?.key
+            val sceneDark = base.bg == androidx.compose.ui.graphics.Color(0xFF000000)
+            val darkPage = sceneDark
+            val scene = if (sceneStyleOverride != 0) prayerSkyFor(sceneKey, sceneDark, sceneStyleOverride - 1) else null
+            if (scene != null) {
+                PrayerScene(sceneStyleOverride - 1, sceneKey, sceneDark, Modifier.fillMaxSize())
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = 1.2f * density
                 val top = 10f * density
@@ -208,27 +226,44 @@ private fun HomeColumn(
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
                 )
                 // تظليل خفيف جوه القوس بيدي عمق من غير أي ظل
-                val fill = if (adhanKey == null) base.accent.copy(alpha = 0.05f) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)
+                // الدارك أسود: جوه القوس شعرة أفتح من الصفحة، مش أخضر مغسول
+                val fill = when {
+                    scene != null -> androidx.compose.ui.graphics.Color.Transparent
+                    adhanKey != null -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)
+                    darkPage -> androidx.compose.ui.graphics.Color(0xFF0C0C0E)
+                    else -> base.accent.copy(alpha = 0.05f)
+                }
                 drawPath(path, fill)
             }
             Column(
-                Modifier.align(Alignment.Center).padding(top = 18.dp),
+                Modifier.align(if (scene != null) Alignment.TopCenter else Alignment.Center)
+                    .padding(top = if (scene != null) 20.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     if (adhanKey == null) "الصلاة القادمة" else "حان الآن",
-                    color = t.dim, fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    color = scene?.onSky?.copy(alpha = 0.72f) ?: t.dim,
+                    fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     next?.prayer?.name ?: "—",
-                    color = t.fg, fontFamily = Kufi, fontSize = 50.sp, lineHeight = 56.sp,
+                    color = scene?.onSky ?: t.fg, fontFamily = Kufi,
+                    fontSize = if (scene != null) 44.sp else 50.sp,
+                    lineHeight = if (scene != null) 50.sp else 56.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 if (adhanKey == null) {
-                    Text(countdown(left), color = t.accent, fontFamily = Kufi, fontSize = 30.sp)
+                    Text(
+                        countdown(left), color = scene?.countdown ?: t.accent, fontFamily = Kufi,
+                        fontSize = if (scene != null) 27.sp else 30.sp,
+                    )
                     Spacer(Modifier.height(2.dp))
-                    Text("باقي على الأذان", color = t.dim, fontFamily = Plex, fontSize = 12.sp)
+                    Text(
+                        "باقي على الأذان",
+                        color = scene?.onSky?.copy(alpha = 0.8f) ?: t.dim,
+                        fontFamily = Plex, fontSize = 12.sp,
+                    )
                 } else {
                     // الإقامة بعد كام — والوقت الأصلي للأذان تحته
                     val prayer = next?.prayer
@@ -286,13 +321,65 @@ private fun HomeColumn(
 
         Spacer(Modifier.height(14.dp))
         Rule()
-        Column(Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.weight(1f))) {
+        // ارتفاع الصف بيتحسب من المساحة الحقيقية ÷ ٦ — كده الستة بيدخلوا دايماً
+        // ومستحيل صف يوصل صفر زي ما حصل على جهاز محمد.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                .then(if (compact) Modifier else Modifier.weight(1f))
+                .padding(bottom = if (compact) 0.dp else 70.dp),
+        ) {
+            val rowH = if (compact) 46.dp else maxHeight / 6
+            // اتجاه بديل (مش منشور): كل صلاة كارت لوحده بمنظرها، في صف أفقي
+            if (prayerCardsOverride) {
+                val cards = day?.times.orEmpty()
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(cards.size) { i ->
+                        val p = cards[i]
+                        val on = next?.prayer?.key == p.key
+                        val cardsDark = base.bg == androidx.compose.ui.graphics.Color(0xFF000000)
+                        val sky = prayerSkyFor(p.key, cardsDark, 0)
+                        Box(
+                            Modifier.width(104.dp).fillParentMaxHeight(1f)
+                                .clip(RoundedCornerShape(18.dp)),
+                        ) {
+                            PrayerScene(0, p.key, cardsDark, Modifier.fillMaxSize())
+                            Column(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    p.name,
+                                    color = sky.onSky,
+                                    fontFamily = Kufi,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    formatClock(p.time),
+                                    color = sky.onSky.copy(alpha = 0.78f),
+                                    fontFamily = Kufi,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            if (on) Box(
+                                Modifier.fillMaxSize()
+                                    .border(2.dp, t.accent, RoundedCornerShape(18.dp)),
+                            )
+                        }
+                    }
+                }
+            }
+            if (!prayerCardsOverride) Column(Modifier.fillMaxSize()) {
             val times = day?.times.orEmpty()
             times.forEachIndexed { i, p ->
                 val on = next?.prayer?.key == p.key
                 Row(
-                    if (compact) Modifier.fillMaxWidth().height(46.dp)
-                    else Modifier.fillMaxWidth().weight(1f).heightIn(min = 30.dp),
+                    Modifier.fillMaxWidth().height(rowH),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (on) {
@@ -314,14 +401,21 @@ private fun HomeColumn(
                 Rule()
             }
             Spacer(Modifier.height(6.dp))
-            if (compact) Spacer(Modifier.height(100.dp))
+            }
         }
+        if (compact) Spacer(Modifier.height(92.dp)) // البار العايم
     }
     }
 }
 
 /** Test hook: fixes the wall clock so renders are deterministic. Never set in the app. */
 internal var clockOverride: (() -> Int)? = null
+
+/** Test hook: يختار ستايل الخلفية في الرندر. 0 = من غير خلفية (الافتراضي لحد ما يتختار). */
+internal var sceneStyleOverride: Int = 0
+
+/** اتجاه الكروت الأفقية — رندر تجريبي بس، مش منشور. */
+internal var prayerCardsOverride: Boolean = false
 
 private fun secOfDay(): Int {
     clockOverride?.let { return it() }

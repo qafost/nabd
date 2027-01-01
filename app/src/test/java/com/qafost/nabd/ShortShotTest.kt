@@ -53,7 +53,7 @@ class ShortShotTest {
             }
         }
         activity.setContentView(view)
-        val w = 1080; val h = 2340
+        val w = 1080; val h = 1800
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, w, h)
         ShadowLooper.idleMainLooper()

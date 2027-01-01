@@ -606,6 +606,10 @@ internal fun SplashView(
 internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdhan: String? = null) {
     // v3: the app opens on المواقيت, the prayer timeline, not on a landing screen.
     var tab by remember { mutableStateOf(2) }
+    // الصفحات بتتسحب بالـHorizontalPager الرسمي من AndroidX (نفس ViewPager2 بتاع جوجل، نسخة كومبوز)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = 2) { 4 }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(pager.currentPage) { if (pager.currentPage != tab) tab = pager.currentPage }
     var moreOpen by remember { mutableStateOf(false) }
     // The adhan notification opens the app straight onto the adhan screen for that prayer.
     var route by remember { mutableStateOf<Route>(if (openAdhan != null) Route.Athan(openAdhan) else Route.Tabs) }
@@ -670,22 +674,27 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                     ),
             ) {
                 when (val r = route) {
-                    is Route.Tabs -> when (tab) {
-                        0 -> LibraryScreen(
-                            state,
-                            onOpenReader = { route = Route.Reader(it) },
-                            onOpenSettings = { route = Route.Settings },
-                            startTab = 0,
-                        )
-                        1 -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = {})
-                        2 -> com.qafost.nabd.screens.HomeTimes(
-                            state,
-                            onOpenQibla = { route = Route.Qibla },
-                            onPlayAdhan = { state.prayer?.next()?.prayer?.key?.let { route = Route.Athan(it) } },
-                            onEditIqama = { route = Route.Iqama },
-                            onOpenSettings = { route = Route.Settings },
-                        )
-                        else -> TasbihScreen(state, onBack = {})
+                    is Route.Tabs -> androidx.compose.foundation.pager.HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        when (page) {
+                            0 -> LibraryScreen(
+                                state,
+                                onOpenReader = { route = Route.Reader(it) },
+                                onOpenSettings = { route = Route.Settings },
+                                startTab = 0,
+                            )
+                            1 -> AdhkarScreen(state, onOpenTasbih = { route = Route.Tasbih }, onBack = {})
+                            2 -> com.qafost.nabd.screens.HomeTimes(
+                                state,
+                                onOpenQibla = { route = Route.Qibla },
+                                onPlayAdhan = { state.prayer?.next()?.prayer?.key?.let { route = Route.Athan(it) } },
+                                onEditIqama = { route = Route.Iqama },
+                                onOpenSettings = { route = Route.Settings },
+                            )
+                            else -> TasbihScreen(state, onBack = {})
+                        }
                     }
                     is Route.Times -> TimesScreen(state, onBack = { route = Route.Tabs }, onEditIqama = { route = Route.Iqama })
                     is Route.Iqama -> IqamaScreen(state, onBack = { route = Route.Times })
@@ -732,7 +741,8 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                     )
                 }
                 com.qafost.nabd.screens.CapsuleBar(
-                    selected = tab,
+                    selected = pager.currentPage,
+                    offset = pager.currentPageOffsetFraction,
                     hazeState = hazeState,
                     onSelect = { i ->
                         if (i == 4) {
@@ -741,6 +751,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                             route = Route.Tabs
                             tab = i
                             moreOpen = false
+                            scope.launch { pager.animateScrollToPage(i) }
                         }
                     },
                 )

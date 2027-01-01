@@ -63,22 +63,26 @@ internal val Bar3Items = listOf<Triple<String, androidx.compose.ui.graphics.vect
 fun CapsuleBar(
     selected: Int,
     onSelect: (Int) -> Unit,
+    offset: Float = 0f,
     hazeState: dev.chrisbanes.haze.HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     val t = Tok
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
+    // الشريط بيتبع الوضع: أسود في الدارك، أبيض في الفاتح — مش مكوّن فاتح واقع في صفحة سودة
+    val darkBar = t.bg == Color(0xFF000000)
+    val barFill = if (darkBar) t.bar.copy(alpha = 0.96f) else Color(0xF2FFFFFF)
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = 15.dp, end = 15.dp)
-            .padding(bottom = inset + 13.dp),
+            .padding(start = 14.dp, end = 14.dp)
+            .padding(bottom = inset + 10.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(68.dp)
                 .clip(shape)
                 .then(
                     if (hazeState != null) {
@@ -86,55 +90,62 @@ fun CapsuleBar(
                         Modifier.hazeChild(
                             hazeState,
                             HazeStyle(
-                                backgroundColor = Color(0x33E9F4ED),
-                                tint = HazeTint(Color(0xB8FFFFFF)),
+                                backgroundColor = if (darkBar) Color(0x1FFFFFFF) else Color(0x33E9F4ED),
+                                tint = HazeTint(if (darkBar) Color(0xE0121215) else Color(0xB8FFFFFF)),
                                 blurRadius = 24.dp,
                                 noiseFactor = 0.05f,
                             ),
                         )
                     } else {
-                        Modifier.background(Color(0xF2FFFFFF))
+                        Modifier.background(barFill)
                     },
                 )
-                .border(1.dp, t.accent.copy(alpha = 0.13f), shape),
+                .border(1.dp, if (darkBar) t.barBorder else t.accent.copy(alpha = 0.13f), shape),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
+            // تتبّع مستمر: الشدة بتتحرك مع صباع السحب، مش بتقفز بعد ما الصفحة تستقر
+            val fSel = (selected + offset).coerceIn(0f, (Bar4Items.size - 1).toFloat())
             Bar4Items.forEach { item ->
-                val on = selected == item.index
+                val w = (1f - kotlin.math.abs(item.index - fSel)).coerceIn(0f, 1f)
+                val on = w > 0.5f
                 Column(
                     Modifier.weight(1f).clickable { onSelect(item.index) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // مساحة ثابتة لكل أيقونة: عشان كل الأسماء تقعد على نفس الخط
-                    Box(Modifier.height(46.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(38.dp), contentAlignment = Alignment.Center) {
                         if (item.centre) {
                             Box(
-                                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(t.accent),
+                                Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(t.accent.copy(alpha = w)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     painterResource(item.icon),
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp),
+                                    tint = androidx.compose.ui.graphics.lerp(
+                                        t.accent.copy(alpha = 0.75f),
+                                        if (darkBar) t.onAccent else Color.White,
+                                        w,
+                                    ),
+                                    modifier = Modifier.size(19.dp),
                                 )
                             }
                         } else {
                             Icon(
                                 painterResource(item.icon),
                                 contentDescription = null,
-                                tint = t.accent.copy(alpha = if (on) 1f else 0.55f),
-                                modifier = Modifier.size(22.dp),
+                                tint = t.accent.copy(alpha = 0.5f + 0.5f * w),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         item.label,
-                        color = t.accent.copy(alpha = if (on) 1f else 0.5f),
+                        color = t.accent.copy(alpha = 0.45f + 0.55f * w),
                         fontFamily = Plex,
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
