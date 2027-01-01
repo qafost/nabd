@@ -162,12 +162,14 @@ internal fun SplashPulse(progress: Float) {
     val bottom = androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.Black, 0.34f)
 
     val p = progress
-    val draw = (p / 0.40f).coerceIn(0f, 1f)          // الموجة بتترسم والنقطة ماشية على الخط
-    val name = ((p - 0.46f) / 0.20f).coerceIn(0f, 1f) // الاسم بينزل
-    // النقطة اللي على آخر الخط هي اللي بتكبر وتغطّي الشاشة (نفس المكان، مفيش قفزة)
-    val bloom = ((p - 0.62f) / 0.26f).coerceIn(0f, 1f)
-    val bloomR = bloom * bloom                       // بتكبر مرة واحدة، وبتبدأ بطيئة
-    val hold = p > 0.92f
+    // نفس توقيتات السبلاش الأصلي (1.9.3): الموجة بتترسم ← الدايرة على الخط بتظهر ← حلقة بتفتح
+    // حواليها ← الاسم ← الدايرة نفسها بتكبر من مكانها على الخط وتغطّي الشاشة.
+    val draw = easeOutCubic((p / 0.34f).coerceIn(0f, 1f))
+    val pearl = backOut(((p - 0.12f) / 0.22f).coerceIn(0f, 1f))
+    val ring = ((p - 0.40f) / 0.14f).coerceIn(0f, 1f)
+    val name = ((p - 0.50f) / 0.20f).coerceIn(0f, 1f)
+    val cover = easeInCubic(((p - 0.72f) / 0.28f).coerceIn(0f, 1f))
+    val hold = p > 0.97f
 
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
         androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -186,15 +188,13 @@ internal fun SplashPulse(progress: Float) {
                     cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
                 }
             }
-            // الموجة + النقطة اللي ماشية على الخط نفسه (رأس الرسم)
+            // قمة الموجة — الدايرة بتقعد عليها بالظبط، والخط بيترسم من تحتها
+            val apex = androidx.compose.ui.geometry.Offset(cx, cy - 9.72f * unit)
+            // الموجة
             val path = wave()
             val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
             val shown = androidx.compose.ui.graphics.Path()
-            var head = androidx.compose.ui.geometry.Offset(cx, cy)
-            if (draw > 0f && m.length > 0f) {
-                m.getSegment(0f, m.length * draw, shown, true)
-                head = m.getPosition(m.length * draw)
-            }
+            if (draw > 0f && m.length > 0f) m.getSegment(0f, m.length * draw, shown, true)
             if (!shown.isEmpty) {
                 drawPath(
                     path = shown,
@@ -206,9 +206,32 @@ internal fun SplashPulse(progress: Float) {
                     ),
                 )
             }
-            // النقطة: على رأس الخط وهي بيترسم، وبعد الرسم بتستقر على آخره وبتكبر من نفس النقطة
-            if (draw > 0f && !hold) {
-                drawCircle(color = white, radius = 4.8f * unit, center = head)
+            // الدايرة: على الخط نفسه (قمة الموجة)، وبعدين هي اللي بتكبر وتغطّي الشاشة
+            if (pearl > 0.01f && !hold) {
+                val pr = 8.4f * unit * pearl.coerceAtMost(1.05f)
+                drawCircle(color = white, radius = pr, center = apex)
+                // حدّ شعري بلون التطبيق عشان الدايرة تبان دايرة على الخط، مش توبّة في الخط
+                drawCircle(
+                    color = accent.copy(alpha = 0.35f),
+                    radius = pr + 0.7f * unit,
+                    center = apex,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.6f * unit),
+                )
+            }
+            // حلقة بتفتح حواليها — نفس فكرة السبلاش الأصلي
+            if (ring > 0.01f && ring < 1f) {
+                val ringRadius = (9.6f + 3.4f * ring) * unit
+                val angle = ((p - 0.40f) / 0.42f).coerceIn(0f, 1f) * 4f * PI.toFloat()
+                drawArc(
+                    color = white,
+                    startAngle = angle * 180f / PI.toFloat() - 27f,
+                    sweepAngle = 270f + 90f * ring,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(apex.x - ringRadius, apex.y - ringRadius),
+                    size = androidx.compose.ui.geometry.Size(ringRadius * 2, ringRadius * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    alpha = (ring * 1.15f).coerceAtMost(1f),
+                )
             }
         }
 
@@ -218,7 +241,7 @@ internal fun SplashPulse(progress: Float) {
                 modifier = androidx.compose.ui.Modifier
                     .align(androidx.compose.ui.Alignment.Center)
                     .offset(y = (86 + 14 * (1f - name)).dp)
-                    .graphicsLayer { alpha = name * (1f - bloom) },
+                    .graphicsLayer { alpha = name * (1f - cover) },
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -238,8 +261,8 @@ internal fun SplashPulse(progress: Float) {
             }
         }
         // البانل الأبيض في طبقة فوق النص، فبيغطي اللوجو والاسم طبيعي وهو داخل
-        // التغطية: نفس نقطة آخر الخط، نفس لحظة ما النقطة بتكبر — فمفيش قفزة ولا دايرة في النص
-        if (bloom > 0f || hold) {
+        // التغطية: نفس الدايرة اللي على الخط، من نفس مكانها — بتكبر لحد ما الشاشة كلها تبقى بيضا
+        if (cover > 0f || hold) {
             androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
                 if (hold) {
                     drawRect(white)
@@ -247,11 +270,13 @@ internal fun SplashPulse(progress: Float) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val unit = size.minDimension / 108f
-                    val endX = cx + (74.16f - 54f) * unit
-                    val endY = cy + (63.60f - 54f) * unit
-                    val cover = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.62f
-                    val r = 4.8f * unit + (cover - 4.8f * unit) * bloomR
-                    drawCircle(color = white, radius = r, center = androidx.compose.ui.geometry.Offset(endX, endY))
+                    val full = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.62f
+                    val r = 8.4f * unit + (full - 8.4f * unit) * cover
+                    drawCircle(
+                        color = white,
+                        radius = r,
+                        center = androidx.compose.ui.geometry.Offset(cx, cy - 9.72f * unit),
+                    )
                 }
             }
         }
