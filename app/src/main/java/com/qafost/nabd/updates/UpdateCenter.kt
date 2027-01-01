@@ -49,12 +49,13 @@ object UpdateCenter {
         if (progress != null) return
         progress = 0f
         status = "جارٍ تنزيل ${target.versionName}…"
-        val file = runCatching {
+        val attempt = runCatching {
             Updates.download(context, target) { p -> progress = p }
-        }.getOrNull()
+        }
+        val file = attempt.getOrNull()
         if (file == null) {
             progress = null
-            status = "التنزيل فشل — جرّب تاني"
+            status = "التنزيل فشل — " + reason(attempt.exceptionOrNull())
             return
         }
         val trusted = withContext(Dispatchers.IO) { signatureMatches(context, file) }
@@ -68,6 +69,20 @@ object UpdateCenter {
         status = ""
         val started = runCatching { Updates.install(context, file) }.isSuccess
         if (!started) status = "الملف جاهز — افتح التسطيب من الإشعار"
+    }
+
+    /** رسالة مفهومة بدل «جرب تاني» اللي مش بتقول حاجة. */
+    private fun reason(error: Throwable?): String {
+        val text = (error?.message ?: "").lowercase()
+        return when {
+            error is java.net.UnknownHostException -> "مفيش اتصال بالنت"
+            error is java.net.SocketTimeoutException -> "الاتصال بطيء — جرّب تاني"
+            error is java.net.MalformedURLException -> "رابط التحديث غلط"
+            text.contains("404") -> "ملف التحديث مش موجود على السيرفر"
+            text.contains("size mismatch") -> "الملف ناقص — نزّله تاني"
+            text.contains("too small") -> "الملف اللي نزل مش صالح"
+            else -> "جرّب تاني" + (error?.message?.let { " · $it" } ?: "")
+        }
     }
 
     /**

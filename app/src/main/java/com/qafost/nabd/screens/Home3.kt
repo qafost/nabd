@@ -6,15 +6,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -147,7 +151,17 @@ private fun HomeColumn(
     sec: Int,
 ) {
     val rules = remember(state.prefs.revision) { Iqama.read(state.prefs) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    // الشاشات القصيرة كانت بتضغط الليستة لصفر (خطوط فاضية بس). الحل إن القوس بيتصغّر
+    // مع الشاشة والليستة تاخد الباقي، مش إن الليستة تتصغّر لحد ما تختفي.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // شاشة قصيرة؟ بنسكرول بدل ما نضغط كل حاجة لحد ما تتلخبط.
+    val compact = maxHeight < 700.dp
+    val heroH = if (compact) 240.dp else (maxHeight * 0.32f).coerceIn(170.dp, 250.dp)
+    Column(
+        Modifier.fillMaxSize()
+            .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 24.dp),
+    ) {
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -172,7 +186,7 @@ private fun HomeColumn(
 
         Spacer(Modifier.height(14.dp))
         // الهيرو: القوس بيأطّر اسم الصلاة والعدّاد بس، ورجليه بتوقف فوق الأزرار
-        Box(Modifier.fillMaxWidth().height(250.dp)) {
+        Box(Modifier.fillMaxWidth().height(heroH)) {
             Canvas(Modifier.fillMaxSize()) {
                 val stroke = 1.2f * density
                 val top = 10f * density
@@ -272,12 +286,13 @@ private fun HomeColumn(
 
         Spacer(Modifier.height(14.dp))
         Rule()
-        Column(Modifier.fillMaxWidth().weight(1f)) {
+        Column(Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.weight(1f))) {
             val times = day?.times.orEmpty()
             times.forEachIndexed { i, p ->
                 val on = next?.prayer?.key == p.key
                 Row(
-                    Modifier.fillMaxWidth().weight(1f),
+                    if (compact) Modifier.fillMaxWidth().height(46.dp)
+                    else Modifier.fillMaxWidth().weight(1f).heightIn(min = 30.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (on) {
@@ -299,7 +314,9 @@ private fun HomeColumn(
                 Rule()
             }
             Spacer(Modifier.height(6.dp))
+            if (compact) Spacer(Modifier.height(100.dp))
         }
+    }
     }
 }
 

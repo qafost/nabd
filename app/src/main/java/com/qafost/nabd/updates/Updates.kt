@@ -46,7 +46,7 @@ object Updates {
         LatestRelease(
             versionCode = code,
             versionName = meta.optString("versionName", "$code"),
-            apkUrl = meta.optString("apk", "$MIRROR/nabd.apk"),
+            apkUrl = absoluteApk(meta.optString("apk", "")),
             pageUrl = RELEASES_PAGE,
             size = meta.optLong("size", 0L),
         )
@@ -77,8 +77,18 @@ object Updates {
                 code = m.optInt("versionCode", code)
                 name = m.optString("versionName", name)
             }
-            LatestRelease(code, name, apk!!, page, size)
+            LatestRelease(code, name, absoluteApk(apk!!), page, size)
         }.getOrNull()
+
+    /**
+     * version.json carries a repo-relative path like "releases/1.11.26/nabd.apk"; a bare
+     * URL(relative) has no protocol and every download failed with it. Resolve it here.
+     */
+    internal fun absoluteApk(path: String): String = when {
+        path.startsWith("http://") || path.startsWith("https://") -> path
+        path.isBlank() -> "$MIRROR/nabd.apk"
+        else -> "https://raw.githubusercontent.com/qafost/nabd/main/" + path.trimStart('/')
+    }
 
     suspend fun download(context: Context, latest: LatestRelease, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
