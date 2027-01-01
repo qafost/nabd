@@ -1,1 +1,7 @@
-{"version":"1.11.25","versionCode":229,"apk":"https://raw.githubusercontent.com/qafost/nabd/dl/nabd.apk","size":21381953,"notes":"السبلاش بقى فيديو الهوية نفسه (معاد تلوينه) — نفس الفريمات والتوقيتات."}
+{
+  "versionCode": 230,
+  "versionName": "1.11.26",
+  "apk": "releases/1.11.26/nabd.apk",
+  "size": 21952743,
+  "sha256": "1035a53ffe5e2a11883d03e4a5fce7dc046e9b18a68974d3bfdf0c3990137b6b"
+}
