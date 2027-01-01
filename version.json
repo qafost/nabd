@@ -1,7 +1,7 @@
 {
-  "versionCode": 234,
-  "versionName": "1.11.30",
+  "versionCode": 235,
+  "versionName": "1.11.31",
   "apk": "https://raw.githubusercontent.com/qafost/nabd/dl/dl/nabd.apk",
-  "size": 21520555,
-  "sha256": "8bf8d1e4243010a15cfcad35293b046d67c7f211ae59f23952cf01f7c575ceda"
+  "size": 21536939,
+  "sha256": "6a7f83ba99a87f24a6ffd0f6caaedd6f9badeab474c70d94e16feef0a7c16db1"
 }
