@@ -21,12 +21,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -157,6 +160,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
                 state.prefs.adhanPre = it
                 state.prayer?.let { day -> PrayerAlarms.reschedule(context, day, state.prefs) }
             }
+            GroupLabel("صوت الأذان")
+            AdhanSoundPicker(state)
+
             AdhanPermissions()
             SwitchRow("أذكار الصباح والمساء", state.prefs.adhkarNotify) {
                 state.prefs.adhkarNotify = it
@@ -442,6 +448,106 @@ private fun signatureFingerprint(context: android.content.Context): String = run
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
     digest.take(4).joinToString("") { "%02x".format(it) }
 }.getOrDefault("—")
+
+/** صوتين أذان مضمّنين جوه التطبيق — كل واحد بيتسمع قبل ما تختاره، ومحتاجينش نت. */
+@Composable
+private fun AdhanSoundPicker(state: AppState) {
+    val context = LocalContext.current
+    var playing by remember { mutableStateOf<String?>(null) }
+    var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+
+    fun stopPreview() {
+        runCatching { player?.release() }
+        player = null
+        playing = null
+    }
+
+    DisposableEffect(Unit) { onDispose { runCatching { player?.release() } } }
+
+    fun preview(which: String) {
+        if (playing == which) return stopPreview()
+        stopPreview()
+        val res = if (which == "2") com.qafost.nabd.R.raw.adhan_2 else com.qafost.nabd.R.raw.adhan_1
+        player = runCatching {
+            android.media.MediaPlayer.create(context, res)?.apply {
+                setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                setOnCompletionListener { stopPreview() }
+                start()
+            }
+        }.getOrNull()
+        playing = if (player != null) which else null
+    }
+
+    SoundRow("عاقب عزيز", "١:٢٧", state.prefs.adhanSound == "1", playing == "1",
+        onSelect = {
+            state.prefs.adhanSound = "1"
+            state.prayer?.let { PrayerAlarms.reschedule(context, it, state.prefs) }
+        },
+        onPreview = { preview("1") },
+    )
+    SoundRow("أذان هادئ", "٢:٣٤", state.prefs.adhanSound == "2", playing == "2",
+        onSelect = {
+            state.prefs.adhanSound = "2"
+            state.prayer?.let { PrayerAlarms.reschedule(context, it, state.prefs) }
+        },
+        onPreview = { preview("2") },
+    )
+    Text(
+        "بيتسمع من غير نت — الأذان جوه التطبيق.",
+        color = NabdTheme.colors.dim, fontSize = 11.sp,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+}
+
+/** سطر اختيار صوت: دوس على السطر تختار، ودوس على الزرار تسمع قبل ما تختار. */
+@Composable
+private fun SoundRow(
+    title: String,
+    duration: String,
+    selected: Boolean,
+    isPlaying: Boolean,
+    onSelect: () -> Unit,
+    onPreview: () -> Unit,
+) {
+    val c = NabdTheme.colors
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { onSelect() }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(20.dp).clip(CircleShape)
+                    .background(if (selected) c.pink else Color.Transparent)
+                    .border(1.5.dp, if (selected) c.pink else c.dim, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) Text("✓", color = Color.White, fontSize = 11.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(title, color = c.text, fontSize = 15.sp)
+            Spacer(Modifier.width(6.dp))
+            Text(duration, color = c.dim, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(34.dp).clip(CircleShape)
+                    .border(1.dp, c.dim, CircleShape).clickable { onPreview() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "وقّف" else "اسمع",
+                    tint = c.pink, modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Divider()
+    }
+}
 
 @Composable
 private fun GroupLabel(text: String) {
