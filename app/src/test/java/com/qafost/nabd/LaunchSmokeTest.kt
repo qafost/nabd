@@ -46,10 +46,13 @@ class LaunchSmokeTest {
             splash.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
 
-        // بعد ١.٢ ثانية: السبلاش خلص، المفروض نوصل لصفحة المواقيت
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1300))
+        // بعد ٢.٦ ثانية (مدة فيديو السبلاش) لازم نكون على صفحة المواقيت.
+        // الروبوإلكتريك مش بيفكّ ترميز h264، فده بيختبر مسار التسليم نفسه (والـfallback لو الفيديو فشل).
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1500))
         ShadowLooper.idleMainLooper()
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1300))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1400))
+        ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1400))
         ShadowLooper.idleMainLooper()
         val home = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(home))

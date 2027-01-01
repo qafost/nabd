@@ -1,7 +1,7 @@
 {
-  "versionCode": 228,
-  "versionName": "1.11.24",
-  "apk": "releases/1.11.24/nabd.apk",
-  "size": 21191073,
-  "sha256": "d2f38115d413733f06e6f1ce8121ef60984ed398461d543263559f54248469e8"
+  "versionCode": 229,
+  "versionName": "1.11.25",
+  "apk": "releases/1.11.25/nabd.apk",
+  "size": 21381953,
+  "sha256": "29c2e67f3eba5891243729f91405c5671f2941b1dc5fc62757869dc6b036f061"
 }
