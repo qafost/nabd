@@ -55,7 +55,7 @@ import com.qafost.nabd.ui.Tok
 import com.qafost.nabd.ui.TopBar
 
 @Composable
-fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) -> Unit = {}) {
+fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) -> Unit = {}, onOpenAlarmSetup: () -> Unit = {}) {
     val c = NabdTheme.colors
     val context = LocalContext.current
     var reciterOpen by remember { mutableStateOf(false) }
@@ -346,24 +346,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onThemeMode: (String) ->
             val pm = context.getSystemService(android.os.PowerManager::class.java)
             val batteryOk = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
             NavRow("أذان في الميعاد بالظبط", if (exactOk) "مفعّل" else "محتاج إذن — اضغط") {
-                if (!exactOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                                .setData(android.net.Uri.parse("package:${context.packageName}")),
-                        )
-                    }
-                }
+                onOpenAlarmSetup()
             }
             NavRow("الأذان والتطبيق مقفول", if (batteryOk) "مسموح" else "محتاج استثناء — اضغط") {
-                if (!batteryOk) {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                .setData(android.net.Uri.parse("package:${context.packageName}")),
-                        )
-                    }
-                }
+                onOpenAlarmSetup()
             }
             GroupLabel("ضبط الدقايق")
             listOf(

@@ -400,7 +400,7 @@ class Prefs(context: Context) {
 
     /** "dark", "light" or "auto". */
     var themeMode: String
-        get() = sp.getString("theme_mode", "dark") ?: "dark"
+        get() = sp.getString("theme_mode", "light") ?: "light"
         set(v) { sp.edit().putString("theme_mode", v).commit(); saved() }
 
     var dark: Boolean
@@ -452,6 +452,11 @@ class Prefs(context: Context) {
     var adhanSound: String
         get() = sp.getString("adhan_sound", "1") ?: "1"
         set(v) { sp.edit().putString("adhan_sound", v).commit(); saved() }
+
+    /** اتشرحله مرة واحدة إن الأذان محتاج منبهات دقيقة واستثناء بطارية. */
+    var alarmSetupSeen: Boolean
+        get() = sp.getBoolean("alarm_setup_seen", false)
+        set(v) { sp.edit().putBoolean("alarm_setup_seen", v).commit(); saved() }
 
     /** Five-minute warning before every adhan. */
     var adhanPre: Boolean

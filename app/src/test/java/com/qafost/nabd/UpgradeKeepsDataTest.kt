@@ -29,6 +29,8 @@ class UpgradeKeepsDataTest {
         "quran_pages_today", "reciter", "streak", "tasbih_count", "tasbih_target",
         "tasbih_today", "tasbih_total", "theme_mode", "today_day", "tour_done", "vibration",
         "voice_asked", "voice_gender", "voice_heard", "voice_on", "wifi_only", "wird_days",
+        // جديد في 1.11.22 — مفتاح إضافي، مفيش هجرة مطلوبة
+        "alarm_setup_seen",
     )
 
     @Test
@@ -100,6 +102,7 @@ class UpgradeKeepsDataTest {
         prefs.lastSurah = 18
         prefs.saveAdhkarCounts("2026-12-23", "morning", intArrayOf(1, 2))
         prefs.markHeard("home")
+        prefs.alarmSetupSeen = true
 
         val written = ctx.getSharedPreferences("nabd", Context.MODE_PRIVATE).all.keys
         assertEquals(frozenKeys, written)

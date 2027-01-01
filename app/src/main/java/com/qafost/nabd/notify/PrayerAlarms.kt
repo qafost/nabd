@@ -85,6 +85,47 @@ object PrayerAlarms {
     fun wantsPreAlert(key: String, preAlert: Boolean): Boolean =
         preAlert && key != "sunrise"
 
+    /**
+     * المواقيت محسوبة **من جديد** للساعة دي ولليوم المطلوب: المكان المحفوظ + طريقة الحساب + ضبط
+     * الدقايق، بحساب فلكي محلي. مفيش نص محفوظ من يوم قديم بيتستخدم في التسليح تاني.
+     */
+    fun computeTimes(context: Context, prefs: Prefs, dayOffset: Int): Map<String, String> {
+        val place = runCatching { com.qafost.nabd.data.Places.saved(context) }.getOrNull()
+        val lat = place?.lat ?: 30.0444
+        val lon = place?.lon ?: 31.2357
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
+        val raw = runCatching {
+            com.qafost.nabd.data.PrayerCalc.times(
+                cal, lat, lon,
+                com.qafost.nabd.data.PrayerCalc.params(prefs.calcMethod, prefs.asrSchool),
+            )
+        }.getOrNull() ?: return emptyMap()
+        return raw.mapValues { (key, time) -> shift(time, prefs.tune(key)) }
+    }
+
+    /** "HH:MM" مزحزح بعدد دقايق (سالب أو موجب) — للضبط اليدوي. */
+    fun shift(time: String, minutes: Int): String {
+        if (minutes == 0) return time
+        val parts = time.split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: return time
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return time
+        val total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440
+        return "%02d:%02d".format(total / 60, total % 60)
+    }
+
+    /** هل النظام سامح لنا بمنبهات دقيقة؟ (أندرويد ١٢+ لازم يسأله) */
+    fun exactAllowed(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return false
+        return runCatching { manager.canScheduleExactAlarms() }.getOrDefault(false)
+    }
+
+    /** هل التطبيق مستثنى من توفير البطارية؟ (شاومي/أوبو/فيفو بيمنعوا الأذان من غيره) */
+    fun batteryAllowed(context: Context): Boolean {
+        val pm = context.getSystemService(android.os.PowerManager::class.java) ?: return true
+        return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+    }
+
     /** The day we armed, kept on disk so a reboot can arm it again without the network. */
     fun saveTimes(context: Context, day: PrayerDay) {
         val line = day.times.joinToString("|") { "${it.key},${it.name},${it.time},${it.adhan}" }
@@ -107,18 +148,22 @@ object PrayerAlarms {
     fun schedule(context: Context, day: PrayerDay, enabled: Set<String>, preAlert: Boolean) {
         channels(context)
         saveTimes(context, day)
+        val prefs = runCatching { Prefs(context) }.getOrNull()
         val now = Calendar.getInstance()
         val current = System.currentTimeMillis()
-        day.times.filter { it.key != "sunrise" && enabled.contains(it.key) }.forEach { prayer ->
-            for (dayOffset in 0..1) {
-                val at = atMillis(now, prayer.time, dayOffset)
+        for (dayOffset in 0..1) {
+            // الأوقات بتتحسب من جديد للنهارده وبكرة — مش من النص اللي جاي من الشبكة ولا المحفوظ
+            val fresh = if (prefs == null) emptyMap() else computeTimes(context, prefs, dayOffset)
+            day.times.filter { it.key != "sunrise" && enabled.contains(it.key) }.forEach { prayer ->
+                val time = fresh[prayer.key] ?: prayer.time
+                val at = atMillis(now, time, dayOffset)
                 if (at > current) {
-                    arm(context, prayer.key, prayer.name, prayer.time, KIND_ADHAN, dayOffset, at)
+                    arm(context, prayer.key, prayer.name, time, KIND_ADHAN, dayOffset, at)
                 }
                 if (wantsPreAlert(prayer.key, preAlert)) {
                     val pre = at - PRE_MS
                     if (pre > current) {
-                        arm(context, prayer.key, prayer.name, prayer.time, KIND_PRE, dayOffset, pre)
+                        arm(context, prayer.key, prayer.name, time, KIND_PRE, dayOffset, pre)
                     }
                 }
             }
@@ -197,11 +242,11 @@ class PrayerReceiver : BroadcastReceiver() {
         PrayerAlarms.channels(context)
         val prefs = runCatching { Prefs(context) }.getOrNull()
 
-        // Chain: the same alarm again a day later, so a phone that is never opened keeps calling.
-        val next = PrayerAlarms.atMillis(Calendar.getInstance(), time, 1)
-        if (next > System.currentTimeMillis()) {
-            PrayerAlarms.arm(context, key, name, time, kind, 1, next)
-        }
+        // إعادة التسليح: بنحسب المواقيت من جديد (النهارده + بكره) بدل نص الساعة القديم،
+        // فالأذان بيفضل في وقته حتى لو التطبيق مقفول أسابيع أو الساعة/التوقيت اتغيّروا.
+        runCatching { prefs?.let { PrayerAlarms.reschedule(context, PrayerAlarms.savedDay(context), it) } }
+        // والوقت اللي بيظهر في التنبيه هو الوقت المحسوب دلوقتي، مش اللي اتسجّل وقت التسليح
+        val shown = prefs?.let { PrayerAlarms.computeTimes(context, it, 0)[key] } ?: time
 
         if (kind == PrayerAlarms.KIND_PRE) {
             Notices.show(
@@ -209,7 +254,7 @@ class PrayerReceiver : BroadcastReceiver() {
                 id = 1000 + PrayerAlarms.requestCode(key, kind, 0),
                 channel = PrayerAlarms.CHANNEL_PRE,
                 title = "قبل أذان $name بـ٥ دقايق",
-                text = "الأذان $time — فاضل ٥ دقايق، جهّز نفسك",
+                text = "الأذان $shown — فاضل ٥ دقايق، جهّز نفسك",
             )
             return
         }
@@ -221,11 +266,11 @@ class PrayerReceiver : BroadcastReceiver() {
                 id = 2000 + PrayerAlarms.requestCode(key, kind, 0),
                 channel = PrayerAlarms.CHANNEL,
                 title = "الأذان · $name",
-                text = "حان الآن وقت صلاة $name — $time",
+                text = "حان الآن وقت صلاة $name — $shown",
                 openAdhan = key,
             )
         } else {
-            AdhanService.start(context, name, time, sound, key)
+            AdhanService.start(context, name, shown, sound, key)
         }
     }
 }

@@ -272,3 +272,30 @@ fun RoundIconButton(icon: ImageVector, size: Dp = 40.dp, tint: Color? = null, on
 fun Divider(modifier: Modifier = Modifier, color: Color = NabdTheme.colors.line) {
     Box(modifier = modifier.fillMaxWidth().height(1.dp).background(color))
 }
+
+/**
+ * لوجو «نبض» الحالي: خط الموجة اللي في أيقونة التطبيق والسبلاش — مش الأعمدة القديمة.
+ * نفس المسار بالظبط اللي في السبلاش، عشان العلامة تبقى واحدة في كل حتة.
+ */
+@Composable
+fun PulseMark(modifier: Modifier = Modifier, tint: Color = Color.White, strokeScale: Float = 1f) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val unit = size.minDimension / 108f
+        fun x(v: Float) = size.width / 2f + (v - 54f) * unit
+        fun y(v: Float) = size.height / 2f + (v - 54f) * unit
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(33.84f), y(58.56f))
+            cubicTo(x(43.08f), y(58.56f), x(45.60f), y(44.28f), x(54.00f), y(44.28f))
+            cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
+        }
+        drawPath(
+            path = p,
+            color = tint,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 7f * unit * strokeScale,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+    }
+}

@@ -61,12 +61,12 @@ class SplashDemoTest {
     @Test
     fun green() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        render(activity, Accents[0], "sp_green", 31)
+        render(activity, Accents[0], "sp_green", 48)
     }
 
     @Test
     fun gold() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        render(activity, Accents[1], "sp_gold", 31)
+        render(activity, Accents[1], "sp_gold", 24)
     }
 }

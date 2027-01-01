@@ -118,6 +118,7 @@ sealed class Route {
     data object Tasbih : Route()
     data object Dua : Route()
     data object Settings : Route()
+    data object AlarmSetup : Route()
 }
 
 class AppState(context: Context) {
@@ -161,11 +162,12 @@ internal fun SplashPulse(progress: Float) {
     val bottom = androidx.compose.ui.graphics.lerp(accent, androidx.compose.ui.graphics.Color.Black, 0.34f)
 
     val p = progress
-    val draw = (p / 0.40f).coerceIn(0f, 1f)          // الموجة بتترسم
-    val glow = ((p - 0.30f) / 0.26f).coerceIn(0f, 1f) // الدايرة بتنوّر
-    val name = ((p - 0.50f) / 0.20f).coerceIn(0f, 1f) // الاسم بينزل
-    val panel = ((p - 0.70f) / 0.20f).coerceIn(0f, 1f) // البانل الأبيض بيدخل
-    val hold = p > 0.90f
+    val draw = (p / 0.40f).coerceIn(0f, 1f)          // الموجة بتترسم والنقطة ماشية على الخط
+    val name = ((p - 0.46f) / 0.20f).coerceIn(0f, 1f) // الاسم بينزل
+    // النقطة اللي على آخر الخط هي اللي بتكبر وتغطّي الشاشة (نفس المكان، مفيش قفزة)
+    val bloom = ((p - 0.62f) / 0.26f).coerceIn(0f, 1f)
+    val bloomR = bloom * bloom                       // بتكبر مرة واحدة، وبتبدأ بطيئة
+    val hold = p > 0.92f
 
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
         androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -184,33 +186,29 @@ internal fun SplashPulse(progress: Float) {
                     cubicTo(x(62.40f), y(44.28f), x(64.92f), y(63.60f), x(74.16f), y(63.60f))
                 }
             }
-            // الدايرة اللي بتنوّر حوالين اللوجو
-            if (glow > 0f && panel <= 0f) {
-                val r = (46f * unit) * (0.35f + 0.65f * glow)
-                drawCircle(
-                    color = white.copy(alpha = 0.55f * (1f - glow)),
-                    radius = r,
-                    center = androidx.compose.ui.geometry.Offset(cx, cy),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * unit),
+            // الموجة + النقطة اللي ماشية على الخط نفسه (رأس الرسم)
+            val path = wave()
+            val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+            val shown = androidx.compose.ui.graphics.Path()
+            var head = androidx.compose.ui.geometry.Offset(cx, cy)
+            if (draw > 0f && m.length > 0f) {
+                m.getSegment(0f, m.length * draw, shown, true)
+                head = m.getPosition(m.length * draw)
+            }
+            if (!shown.isEmpty) {
+                drawPath(
+                    path = shown,
+                    color = white,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 7f * unit,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
                 )
             }
-            // الموجة
-            if (panel < 1f) {
-                val path = wave()
-                val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
-                val shown = androidx.compose.ui.graphics.Path()
-                if (draw > 0f && m.length > 0f) m.getSegment(0f, m.length * draw, shown, true)
-                if (!shown.isEmpty) {
-                    drawPath(
-                        path = shown,
-                        color = white,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = 7f * unit,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                        ),
-                    )
-                }
+            // النقطة: على رأس الخط وهي بيترسم، وبعد الرسم بتستقر على آخره وبتكبر من نفس النقطة
+            if (draw > 0f && !hold) {
+                drawCircle(color = white, radius = 4.8f * unit, center = head)
             }
         }
 
@@ -220,7 +218,7 @@ internal fun SplashPulse(progress: Float) {
                 modifier = androidx.compose.ui.Modifier
                     .align(androidx.compose.ui.Alignment.Center)
                     .offset(y = (86 + 14 * (1f - name)).dp)
-                    .graphicsLayer { alpha = name },
+                    .graphicsLayer { alpha = name * (1f - bloom) },
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -240,15 +238,20 @@ internal fun SplashPulse(progress: Float) {
             }
         }
         // البانل الأبيض في طبقة فوق النص، فبيغطي اللوجو والاسم طبيعي وهو داخل
-        if (panel > 0f || hold) {
+        // التغطية: نفس نقطة آخر الخط، نفس لحظة ما النقطة بتكبر — فمفيش قفزة ولا دايرة في النص
+        if (bloom > 0f || hold) {
             androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
                 if (hold) {
                     drawRect(white)
                 } else {
-                    val r = (kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.62f) * (panel * panel)
-                    drawCircle(color = white, radius = r, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val unit = size.minDimension / 108f
+                    val endX = cx + (74.16f - 54f) * unit
+                    val endY = cy + (63.60f - 54f) * unit
+                    val cover = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.62f
+                    val r = 4.8f * unit + (cover - 4.8f * unit) * bloomR
+                    drawCircle(color = white, radius = r, center = androidx.compose.ui.geometry.Offset(endX, endY))
                 }
             }
         }
@@ -599,9 +602,23 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
         is Route.Tasbih -> "adhkar"
         is Route.Dua -> "dua"
         is Route.Settings -> "settings"
+        is Route.AlarmSetup -> "settings"
     }
     val guideContext = LocalContext.current
     LaunchedEffect(guideKey) { Voice.explain(guideContext, state.prefs, guideKey) }
+
+    // أول فتحة بعد التحديث: لو الأذان مش مسموح له بالمنبهات الدقيقة أو توفير البطارية شغال،
+    // بنشرحله مرة واحدة ونوديه على الإذنين — مرة واحدة بس، مش كل فتحة.
+    LaunchedEffect(Unit) {
+        if (!state.prefs.alarmSetupSeen) {
+            state.prefs.alarmSetupSeen = true
+            if (!com.qafost.nabd.notify.PrayerAlarms.exactAllowed(appContext) ||
+                !com.qafost.nabd.notify.PrayerAlarms.batteryAllowed(appContext)
+            ) {
+                route = Route.AlarmSetup
+            }
+        }
+    }
 
     // مساحة الشريط العائم الحقيقية (ارتفاعه + حشوه + إنست النافي بار) + ١٦dp فاصل
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -649,7 +666,13 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                     is Route.Qibla -> QiblaScreen(state, onBack = { route = Route.Tabs })
                     is Route.Tasbih -> TasbihScreen(state, onBack = { route = Route.Tabs })
                     is Route.Dua -> DuaScreen(state, onBack = { route = Route.Tabs })
-                    is Route.Settings -> SettingsScreen(state, onBack = { route = Route.Tabs }, onThemeMode = onThemeMode)
+                    is Route.Settings -> SettingsScreen(
+                        state,
+                        onBack = { route = Route.Tabs },
+                        onThemeMode = onThemeMode,
+                        onOpenAlarmSetup = { route = Route.AlarmSetup },
+                    )
+                    is Route.AlarmSetup -> com.qafost.nabd.screens.AlarmSetupScreen(onClose = { route = Route.Settings })
                 }
             }
             if (route !is Route.Tabs) Box(Modifier.navigationBarsPadding())

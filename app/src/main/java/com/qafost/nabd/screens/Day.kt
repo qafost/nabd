@@ -385,7 +385,7 @@ internal fun formatClock(time: String): String {
         hour > 12 -> hour - 12
         else -> hour
     }
-    return "$display:${"%02d".format(minute)} $suffix".arabicDigits()
+    return "$display:${"%02d".format(minute)} $suffix"
 }
 
 private fun weekdayName(day: Int): String = when (day) {

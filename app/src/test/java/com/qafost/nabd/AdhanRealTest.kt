@@ -56,29 +56,51 @@ class AdhanRealTest {
         )
     }
 
+    /** الوقت اللي بيتسلّح هو المحسوب دلوقتي (النهارده أو بكره)، مش النص اللي جاي من الشبكة. */
+    private fun freshMillis(key: String): List<Long> {
+        val prefs = com.qafost.nabd.data.Prefs(context)
+        val now = Calendar.getInstance()
+        return (0..1).mapNotNull { offset ->
+            val time = PrayerAlarms.computeTimes(context, prefs, offset)[key] ?: return@mapNotNull null
+            PrayerAlarms.atMillis(now, time, offset)
+        }
+    }
+
     @Test
-    fun aPrayerTimeBecomesAnAlarmAtThatMoment() {
-        val at = inMinutes(90)
+    fun aPrayerTimeBecomesAnAlarmAtTheFreshlyCalculatedMoment() {
         val manager = context.getSystemService(AlarmManager::class.java)
-        PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", at, true)), setOf("fajr"), preAlert = false)
+        PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", inMinutes(90), true)), setOf("fajr"), preAlert = false)
         val alarms = Shadows.shadowOf(manager).scheduledAlarms
         assertTrue("expected at least one alarm, got ${alarms.size}", alarms.isNotEmpty())
-        val expected = PrayerAlarms.atMillis(Calendar.getInstance(), at, 0)
+        val expected = freshMillis("fajr")
         assertTrue(
-            "an alarm should sit on $at",
-            alarms.any { kotlin.math.abs(it.triggerAtTime - expected) < 1000 },
+            "fajr must sit on its calculated time $expected, got ${alarms.map { it.triggerAtTime }}",
+            alarms.any { alarm -> expected.any { kotlin.math.abs(alarm.triggerAtTime - it) < 1000 } },
         )
     }
 
     @Test
-    fun everyPrayerAlsoGetsTheFiveMinuteWarning() {
-        val at = inMinutes(90)
+    fun aStaleTimeFromTheNetworkIsIgnored() {
         val manager = context.getSystemService(AlarmManager::class.java)
-        PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", at, true)), setOf("fajr"), preAlert = true)
-        val expected = PrayerAlarms.atMillis(Calendar.getInstance(), at, 0) - PrayerAlarms.PRE_MS
+        // 03:26 مش وقت فجر القاهرة — لو اتسلّح يبقى التسليح لسه على النص القديم
+        PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", "03:26", true)), setOf("fajr"), preAlert = false)
+        val stale = PrayerAlarms.atMillis(Calendar.getInstance(), "03:26", 0)
+        val alarms = Shadows.shadowOf(manager).scheduledAlarms
         assertTrue(
-            "the warning should sit five minutes before $at",
-            Shadows.shadowOf(manager).scheduledAlarms.any { kotlin.math.abs(it.triggerAtTime - expected) < 1000 },
+            "no alarm may sit on the stale 03:26",
+            alarms.none { kotlin.math.abs(it.triggerAtTime - stale) < 1000 },
+        )
+        assertTrue("but fajr still gets an alarm", alarms.isNotEmpty())
+    }
+
+    @Test
+    fun everyPrayerAlsoGetsTheFiveMinuteWarning() {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        PrayerAlarms.schedule(context, day(PrayerTime("fajr", "الفجر", inMinutes(90), true)), setOf("fajr"), preAlert = true)
+        val expected = freshMillis("fajr").map { it - PrayerAlarms.PRE_MS }
+        assertTrue(
+            "the warning should sit five minutes before the calculated fajr",
+            Shadows.shadowOf(manager).scheduledAlarms.any { alarm -> expected.any { kotlin.math.abs(alarm.triggerAtTime - it) < 1000 } },
         )
     }
 

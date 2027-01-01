@@ -35,18 +35,22 @@ import com.qafost.nabd.R
 data class Accent(val id: String, val name: String, val dark: Color, val light: Color)
 
 val Accents = listOf(
-    Accent("green", "أخضر قرآني", Color(0xFF35C77A), Color(0xFF0F7A46)),
+    Accent("green", "أخضر قرآني", Color(0xFF35C77A), Color(0xFF0B6B3A)),
     Accent("gold", "ذهبي", Color(0xFFE0B252), Color(0xFF8A5A00)),
     Accent("navy", "كحلي", Color(0xFF5B8DEF), Color(0xFF1B3F8F)),
 )
 
-private val accentState = androidx.compose.runtime.mutableStateOf(Accents.first().dark)
+private val accentPick = androidx.compose.runtime.mutableStateOf(Accents.first())
+
+/** اللون المختار نفسه (مش درجته) — والدرجة بتتحسب من الوضع، فمستحيل الوضع الفاتح ياخد أخضر غامق. */
+private val accentResolved = androidx.compose.runtime.mutableStateOf(Accents.first().dark)
 
 /** The single accent colour of the whole app; reading it inside a composable keeps that composable in sync. */
-val Pink: Color get() = accentState.value
+val Pink: Color get() = accentResolved.value
 
 fun setAccent(accent: Accent, dark: Boolean) {
-    accentState.value = if (dark) accent.dark else accent.light
+    accentPick.value = accent
+    accentResolved.value = if (dark) accent.dark else accent.light
 }
 
 fun accentById(id: String?): Accent = Accents.firstOrNull { it.id == id } ?: Accents.first()
@@ -146,9 +150,9 @@ val TokLight = Tokens(
     bg = Color(0xFFFFFFFF), fg = Color(0xFF0B0B0C), fg2 = Color(0xFF2A2A2E),
     dim = Color(0xFF6E6E76), dim2 = Color(0xFF8A8A92),
     line = Color(0x1A000000), line2 = Color(0x29000000),
-    accent = Color(0xFF0F7A46), onAccent = Color(0xFFFFFFFF),
+    accent = Color(0xFF0B6B3A), onAccent = Color(0xFFFFFFFF),
     bar = Color(0xFFFFFFFF), barBorder = Color(0x1A000000), btnBorder = Color(0x24000000),
-    tick = Color(0x2E000000), tickStrong = Color(0x8C000000), soft = Color(0x660F7A46),
+    tick = Color(0x2E000000), tickStrong = Color(0x8C000000), soft = Color(0x660B6B3A),
     warn = Color(0xFF9A5B00),
 )
 
@@ -204,16 +208,21 @@ private fun typography() = Typography(
 @Composable
 fun NabdTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     val palette = if (dark) DarkPalette else LightPalette
-    // الـaccent بيتغيّر وقت التشغيل، فالتوكنز بتتبني من اللون الحالي مش من قيمة ثابتة
+    // الـaccent بيتغيّر وقت التشغيل، والدرجة بتتحسب من الوضع هنا نفسِه — مش من state برّه ممكن يتأخر فريم
+    val pick = accentPick.value
+    val accentNow = if (dark) pick.dark else pick.light
+    androidx.compose.runtime.SideEffect {
+        if (accentResolved.value != accentNow) accentResolved.value = accentNow
+    }
     val base = if (dark) TokDark else TokLight
-    val live = base.copy(accent = Pink, onAccent = if (dark) Color(0xFF04120B) else Color(0xFFFFFFFF))
+    val live = base.copy(accent = accentNow, onAccent = if (dark) Color(0xFF04120B) else Color(0xFFFFFFFF))
     CompositionLocalProvider(LocalPalette provides palette, LocalTok provides live) {
         MaterialTheme(
             colorScheme = if (dark) darkColorScheme(
-                primary = Pink, background = palette.bg, surface = palette.card,
+                primary = accentNow, background = palette.bg, surface = palette.card,
                 onPrimary = Color(0xFF08080A), onBackground = palette.text, onSurface = palette.text,
             ) else lightColorScheme(
-                primary = Pink, background = palette.bg, surface = palette.card,
+                primary = accentNow, background = palette.bg, surface = palette.card,
                 onPrimary = Color.White, onBackground = palette.text, onSurface = palette.text,
             ),
             typography = typography(),

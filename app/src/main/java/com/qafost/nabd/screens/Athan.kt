@@ -73,19 +73,33 @@ fun AthanScreen(
     val now = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
     val left = iqama?.let { minutesOf(it) - now }?.coerceAtLeast(0) ?: 0
 
-    SpiritBackground(dark = true) {
+    // خلفية الشاشة تدرّج من لون التطبيق الحالي (فاتح فوق → غامق تحت)
+    val accent = Pink
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.lerp(accent, Color.White, 0.22f),
+                        accent,
+                        androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.38f),
+                    ),
+                ),
+            ),
+    ) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(56.dp))
-            com.qafost.nabd.ui.WaveMark(Modifier.size(64.dp), bar = c.text, dot = Pink)
+            com.qafost.nabd.ui.PulseMark(Modifier.size(96.dp), tint = Color.White, strokeScale = 1.1f)
             Spacer(Modifier.height(40.dp))
-            Text("حان وقت", color = c.dim, fontFamily = Plex, fontSize = 15.sp)
+            Text("حان وقت", color = Color.White.copy(alpha = 0.72f), fontFamily = Plex, fontSize = 15.sp)
             Spacer(Modifier.height(6.dp))
             Text(
                 prayer?.name ?: "",
-                color = c.text,
+                color = Color.White,
                 fontFamily = Plex,
                 fontSize = 76.sp,
                 fontWeight = FontWeight.Bold,
@@ -93,17 +107,17 @@ fun AthanScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 prayer?.let { formatClock(it.time) } ?: "",
-                color = c.dim,
+                color = Color.White.copy(alpha = 0.72f),
                 fontFamily = Plex,
                 fontSize = 16.sp,
             )
 
             Spacer(Modifier.height(44.dp))
-            Text("الإقامة بعد", color = c.dim, fontFamily = Plex, fontSize = 14.sp)
+            Text("الإقامة بعد", color = Color.White.copy(alpha = 0.72f), fontFamily = Plex, fontSize = 14.sp)
             Spacer(Modifier.height(6.dp))
             Text(
                 "${left / 60}:${"%02d".format(left % 60)}",
-                color = Pink,
+                color = Color.White,
                 fontFamily = Plex,
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Bold,
@@ -120,7 +134,7 @@ fun AthanScreen(
                         },
                     )
                 }.arabicDigits(),
-                color = c.dim,
+                color = Color.White.copy(alpha = 0.72f),
                 fontFamily = Plex,
                 fontSize = 12.sp,
             )
@@ -131,33 +145,33 @@ fun AthanScreen(
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Brush.horizontalGradient(listOf(c.line, Pink, Color(0xFF8B3BD6)))),
+                    .background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.9f)))),
             )
             Spacer(Modifier.height(14.dp))
-            Text("الأذان شغّال", color = c.dim, fontFamily = Plex, fontSize = 12.sp)
+            Text("الأذان شغّال", color = Color.White.copy(alpha = 0.72f), fontFamily = Plex, fontSize = 12.sp)
 
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(64.dp).clip(CircleShape).border(1.dp, c.line, CircleShape)
+                        Modifier.size(64.dp).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                             .clickable { onOpenAdhkar() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("أذكار الصلاة", color = c.dim, fontFamily = Plex, fontSize = 12.sp)
+                    Text("أذكار الصلاة", color = Color.White.copy(alpha = 0.72f), fontFamily = Plex, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(64.dp).clip(CircleShape).background(Pink).clickable { onStopAdhan() },
+                        Modifier.size(64.dp).clip(CircleShape).background(Color.White).clickable { onStopAdhan() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Pause, contentDescription = null, tint = Color(0xFF150813), modifier = Modifier.size(26.dp))
+                        Icon(Icons.Rounded.Pause, contentDescription = null, tint = Pink, modifier = Modifier.size(26.dp))
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("إيقاف الأذان", color = c.dim, fontFamily = Plex, fontSize = 12.sp)
+                    Text("إيقاف الأذان", color = Color.White.copy(alpha = 0.72f), fontFamily = Plex, fontSize = 12.sp)
                 }
             }
             Spacer(Modifier.height(36.dp))
