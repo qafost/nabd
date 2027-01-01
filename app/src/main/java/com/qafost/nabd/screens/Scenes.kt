@@ -71,7 +71,7 @@ internal fun prayerSkyFor(key: String?, dark: Boolean, variant: Int = 0): Prayer
             stops = listOf(Color(0xFF2A1B47), Color(0xFF5B2A54), Color(0xFFA5453F), Color(0xFFE0713C), Color(0xFFFFB073)),
             disc = Color(0xFFFFE9C0), bloom = Color(0xFFFFA35E), cloud = Color(0xFFFFC1A0),
             silhouette = Color(0xFF251C36), horizonGlow = Color(0xFFFF9A55),
-            onSky = Color(0xFFFDF6EC), countdown = Color(0xFFFFE2B4), scrim = Color(0x33000000),
+            onSky = Color(0xFFFDF6EC), countdown = Color(0xFFFFF3DC), scrim = Color(0x4D000000),
         )
         else -> PrayerSky( // isha
             stops = listOf(Color(0xFF060B1E), Color(0xFF0D1738), Color(0xFF16234E), Color(0xFF223464), Color(0xFF324B7E)),
@@ -110,13 +110,19 @@ internal fun PrayerScene(
     key: String?,
     dark: Boolean,
     modifier: Modifier = Modifier,
+    insetDp: Float = 42f,
+    arch: Boolean = true,
 ) {
     val sky = prayerSkyFor(key, dark, variant)
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
-            val inset = 42f * density
-            val path = archPath(size.width, size.height, inset)
-            clipPath(path) { paintScene(sky, variant, if (dark) Color(0xFF000000) else Color(0xFFFFFFFF)) }
+            val bg = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF)
+            if (arch) {
+                val path = archPath(size.width, size.height, insetDp * density)
+                clipPath(path) { paintScene(sky, variant, bg) }
+            } else {
+                paintScene(sky, variant, bg)
+            }
         }
     }
 }
@@ -157,20 +163,20 @@ private fun DrawScope.paintScene(sky: PrayerSky, variant: Int, pageBg: Color) {
     }
 
     // ٤) القرص: شمس أو قمر بهالة ناعمة
-    val discX = if (variant == 1) size.width * 0.70f else size.width * 0.36f
+    val discX = if (variant == 1) size.width * 0.70f else size.width * 0.705f
     val discY = when {
-        sky.night -> size.height * 0.235f
+        sky.night -> size.height * 0.315f
         variant == 1 -> size.height * 0.62f
-        else -> size.height * 0.245f
+        else -> size.height * 0.315f
     }
-    val discR = if (sky.night) size.height * 0.038f else size.height * 0.042f
+    val discR = if (sky.night) size.height * 0.030f else size.height * 0.033f
     drawCircle(
         brush = Brush.radialGradient(
             listOf(sky.bloom.copy(alpha = 0.65f), sky.bloom.copy(alpha = 0.18f), Color.Transparent),
             center = Offset(discX, discY),
-            radius = discR * 7f,
+            radius = discR * 3.2f,
         ),
-        radius = discR * 7f,
+        radius = discR * 3.2f,
         center = Offset(discX, discY),
     )
     drawCircle(sky.disc, radius = discR, center = Offset(discX, discY))
@@ -238,10 +244,10 @@ private fun DrawScope.paintScene(sky: PrayerSky, variant: Int, pageBg: Color) {
     )
 
     // ٨) آخر المشهد بيدوب في لون الصفحة — مفيش قطع حاد تحت
-    val fadeH = size.height * 0.26f
+    val fadeH = size.height * 0.115f
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color.Transparent, pageBg.copy(alpha = 0.35f), pageBg.copy(alpha = 0.92f)),
+            listOf(Color.Transparent, pageBg.copy(alpha = 0.28f), pageBg.copy(alpha = 0.72f)),
             startY = size.height - fadeH, endY = size.height,
         ),
         topLeft = Offset(0f, size.height - fadeH),

@@ -30,6 +30,7 @@ object PrayerAlarms {
     const val CHANNEL = "adhan"
     const val CHANNEL_PRE = "adhan_pre"
     const val CHANNEL_PLAY = "adhan_play"
+    const val CHANNEL_FALLBACK = "adhan_fallback"
     const val PRE_MS = 5L * 60L * 1000L
     const val DAY_MS = 24L * 60L * 60L * 1000L
     const val KIND_ADHAN = "adhan"
@@ -49,6 +50,21 @@ object PrayerAlarms {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_PRE, "قبل الأذان", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "تنبيه خمس دقايق قبل الأذان"
+                },
+            )
+        }
+        if (manager.getNotificationChannel(CHANNEL_FALLBACK) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_FALLBACK, "أذان (احتياطي)", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "بيشتغل لو النظام رفض يشغّل خدمة الأذان في الخلفية"
+                    setSound(
+                        android.net.Uri.parse("android.resource://" + context.packageName + "/" + R.raw.adhan_1),
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build(),
+                    )
+                    enableVibration(true)
                 },
             )
         }
@@ -170,6 +186,72 @@ object PrayerAlarms {
         }
     }
 
+    private const val SP = "nabd_alarms"
+
+    /** آخر منبه اتظبط فعليًا — بيتكتب بعد ما AlarmManager يقبل الطلب، مش قبله. */
+    fun recordArmed(context: Context, label: String, atMillis: Long) {
+        context.getSharedPreferences(SP, Context.MODE_PRIVATE).edit()
+            .putLong("last_armed_at", atMillis)
+            .putString("last_armed_label", label)
+            .apply()
+    }
+
+    /** آخر أذان وصل فعليًا (الريسيفر اتنادى). */
+    fun recordFired(context: Context, label: String) {
+        context.getSharedPreferences(SP, Context.MODE_PRIVATE).edit()
+            .putLong("last_fired_at", System.currentTimeMillis())
+            .putString("last_fired_label", label)
+            .apply()
+    }
+
+    /** فحص ذاتي صادق: إيه اللي اتظبط، إيه اللي وصل، وإيه الجاي — عشان اليوزر يشوف مش يخمّن. */
+    data class Health(
+        val exactOk: Boolean,
+        val batteryOk: Boolean,
+        val lastArmedLabel: String?,
+        val lastArmedAt: Long,
+        val lastFiredLabel: String?,
+        val lastFiredAt: Long,
+        val nextLabel: String?,
+        val nextAt: Long,
+    )
+
+    fun health(context: Context, prefs: Prefs): Health {
+        val sp = context.getSharedPreferences(SP, Context.MODE_PRIVATE)
+        var nextLabel: String? = null
+        var nextAt = 0L
+        val now = System.currentTimeMillis()
+        for (offset in 0..1) {
+            val times = runCatching { computeTimes(context, prefs, offset) }.getOrDefault(emptyMap())
+            times.filter { it.key != "sunrise" }.forEach { (key, time) ->
+                val at = atMillis(Calendar.getInstance(), time, offset)
+                if (at > now && (nextAt == 0L || at < nextAt)) {
+                    nextAt = at
+                    nextLabel = "${arabicName(key)} $time"
+                }
+            }
+        }
+        return Health(
+            exactOk = exactAllowed(context),
+            batteryOk = batteryAllowed(context),
+            lastArmedLabel = sp.getString("last_armed_label", null),
+            lastArmedAt = sp.getLong("last_armed_at", 0L),
+            lastFiredLabel = sp.getString("last_fired_label", null),
+            lastFiredAt = sp.getLong("last_fired_at", 0L),
+            nextLabel = nextLabel,
+            nextAt = nextAt,
+        )
+    }
+
+    private fun arabicName(key: String): String = when (key) {
+        "fajr" -> "الفجر"
+        "dhuhr" -> "الظهر"
+        "asr" -> "العصر"
+        "maghrib" -> "المغرب"
+        "isha" -> "العشاء"
+        else -> "الشروق"
+    }
+
     /** Arm everything the current settings ask for, or clear it all when the adhan is off. */
     fun reschedule(context: Context, day: PrayerDay?, prefs: Prefs) {
         if (day == null) return
@@ -223,12 +305,17 @@ object PrayerAlarms {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-        runCatching {
+        val armed = runCatching {
             if (exact) {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             } else {
+                // من غير إذن المنبهات الدقيقة، setExact بترمي SecurityException على أندرويد ١٢+،
+                // فبنروح على setAndAllowWhileIdle اللي بيشتغل بس ممكن يتأخر دقايق.
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             }
+        }.isSuccess
+        if (armed && kind == KIND_ADHAN) {
+            recordArmed(context, "$name $time", atMillis)
         }
     }
 }
@@ -247,6 +334,10 @@ class PrayerReceiver : BroadcastReceiver() {
         runCatching { prefs?.let { PrayerAlarms.reschedule(context, PrayerAlarms.savedDay(context), it) } }
         // والوقت اللي بيظهر في التنبيه هو الوقت المحسوب دلوقتي، مش اللي اتسجّل وقت التسليح
         val shown = prefs?.let { PrayerAlarms.computeTimes(context, it, 0)[key] } ?: time
+
+        if (kind != PrayerAlarms.KIND_PRE) {
+            PrayerAlarms.recordFired(context, "$name $shown")
+        }
 
         if (kind == PrayerAlarms.KIND_PRE) {
             Notices.show(
@@ -310,6 +401,11 @@ object Notices {
      * carries a full-screen intent, so the phone wakes and نبض opens on its own at adhan time,
      * even from the lock screen.
      */
+    /** آخر حل: تنبيه بصوت الأذان نفسه، لو النظام رفض تشغيل الخدمة في الخلفية. */
+    fun showWithSound(context: Context, id: Int, title: String, text: String, openAdhan: String? = null) {
+        show(context, id, PrayerAlarms.CHANNEL_FALLBACK, title, text, openAdhan)
+    }
+
     fun show(
         context: Context,
         id: Int,

@@ -122,6 +122,28 @@ class DarkShotTest {
     }
 
     @Test
+    fun cardsCompactLight() {
+        val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val st = prep(a, false)
+        com.qafost.nabd.screens.prayerCardsOverride = true
+        com.qafost.nabd.screens.compactHeroOverride = true
+        shot(a, "nabd-cards2-light", false, st)
+        com.qafost.nabd.screens.prayerCardsOverride = false
+        com.qafost.nabd.screens.compactHeroOverride = false
+    }
+
+    @Test
+    fun cardsCompactDark() {
+        val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val st = prep(a, true)
+        com.qafost.nabd.screens.prayerCardsOverride = true
+        com.qafost.nabd.screens.compactHeroOverride = true
+        shot(a, "nabd-cards2-dark", true, st)
+        com.qafost.nabd.screens.prayerCardsOverride = false
+        com.qafost.nabd.screens.compactHeroOverride = false
+    }
+
+    @Test
     fun darkBigFont() {
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         a.resources.configuration.fontScale = 1.3f

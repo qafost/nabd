@@ -24,6 +24,7 @@ import com.qafost.nabd.data.Prefs
 class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var focus: AudioFocusRequest? = null
+    private var wake: android.os.PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,7 +38,16 @@ class AdhanService : Service() {
         val sound = intent?.getStringExtra(EXTRA_SOUND) ?: "1"
         val key = intent?.getStringExtra(EXTRA_KEY) ?: ""
         active = key
-        startForeground(NOTIFICATION_ID, notification(name, time, key))
+        // النوع لازم يتطابق مع المانيفست: mediaPlayback على أندرويد ١٠+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification(name, time, key),
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification(name, time, key))
+        }
         play(sound)
         return START_NOT_STICKY
     }
@@ -50,6 +60,15 @@ class AdhanService : Service() {
 
     private fun play(which: String) {
         stopPlayback()
+        // الويك لوك بيتاخد وقت الصوت بس، وبيتساب أول ما الأذان يخلص أو يتوقف
+        wake = runCatching {
+            (getSystemService(android.os.PowerManager::class.java))
+                ?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nabd:adhan")
+                ?.apply {
+                    setReferenceCounted(false)
+                    acquire(12L * 60L * 1000L)
+                }
+        }.getOrNull()
         val res = if (which == "2") R.raw.adhan_2 else R.raw.adhan_1
         val audio = getSystemService(AudioManager::class.java)
         val attributes = AudioAttributes.Builder()
@@ -79,6 +98,8 @@ class AdhanService : Service() {
 
     private fun stopPlayback() {
         active = null
+        runCatching { if (wake?.isHeld == true) wake?.release() }
+        wake = null
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
@@ -160,12 +181,14 @@ class AdhanService : Service() {
                 }
             }.isSuccess
             if (!started) {
-                Notices.show(
+                // أندرويد ١٤+ بيرفض يبدأ خدمة من الخلفية في حالات. بدل ما الأذان يضيع،
+                // بنبعت تنبيه قناته فيها صوت الأذان نفسه — بيسمع من الشاشة المقفولة.
+                Notices.showWithSound(
                     context,
                     id = 3000 + name.hashCode(),
-                    channel = PrayerAlarms.CHANNEL,
                     title = "الأذان · $name",
                     text = if (time.isBlank()) "حان الآن وقت الصلاة" else "حان الآن وقت صلاة $name — $time",
+                    openAdhan = key.ifBlank { null },
                 )
             }
         }

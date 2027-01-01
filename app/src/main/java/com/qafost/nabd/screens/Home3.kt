@@ -167,7 +167,8 @@ private fun HomeColumn(
     val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
     val compact = screenH < 700.dp
     val sceneOn = sceneStyleOverride != 0
-    val heroH = if (compact) 250.dp else (maxHeight * if (sceneOn) 0.31f else 0.29f).coerceIn(200.dp, 248.dp)
+    val compactHero = prayerCardsOverride && compactHeroOverride
+    val heroH = if (compactHero) 152.dp else if (compact) 250.dp else (maxHeight * if (sceneOn) 0.31f else 0.29f).coerceIn(200.dp, 248.dp)
     Column(
         Modifier.fillMaxSize()
             .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -202,10 +203,10 @@ private fun HomeColumn(
             val sceneDark = base.bg == androidx.compose.ui.graphics.Color(0xFF000000)
             val darkPage = sceneDark
             val scene = if (sceneStyleOverride != 0) prayerSkyFor(sceneKey, sceneDark, sceneStyleOverride - 1) else null
-            if (scene != null) {
+            if (scene != null && !compactHero) {
                 PrayerScene(sceneStyleOverride - 1, sceneKey, sceneDark, Modifier.fillMaxSize())
             }
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(if (compactHero) Modifier.size(0.dp) else Modifier.fillMaxSize()) {
                 val stroke = 1.2f * density
                 val top = 10f * density
                 val bottom = size.height - 2f * density
@@ -236,7 +237,7 @@ private fun HomeColumn(
                 drawPath(path, fill)
             }
             Column(
-                Modifier.align(if (scene != null) Alignment.TopCenter else Alignment.Center)
+                Modifier.align(if (scene != null && !compactHero) Alignment.TopCenter else Alignment.Center)
                     .padding(top = if (scene != null) 20.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -249,19 +250,19 @@ private fun HomeColumn(
                 Text(
                     next?.prayer?.name ?: "—",
                     color = scene?.onSky ?: t.fg, fontFamily = Kufi,
-                    fontSize = if (scene != null) 44.sp else 50.sp,
-                    lineHeight = if (scene != null) 50.sp else 56.sp,
+                    fontSize = if (compactHero) 34.sp else if (scene != null) 44.sp else 50.sp,
+                    lineHeight = if (compactHero) 40.sp else if (scene != null) 50.sp else 56.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 if (adhanKey == null) {
                     Text(
                         countdown(left), color = scene?.countdown ?: t.accent, fontFamily = Kufi,
-                        fontSize = if (scene != null) 27.sp else 30.sp,
+                        fontSize = if (compactHero) 22.sp else if (scene != null) 27.sp else 30.sp,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         "باقي على الأذان",
-                        color = scene?.onSky?.copy(alpha = 0.8f) ?: t.dim,
+                        color = scene?.onSky?.copy(alpha = if (scene.night) 1f else 0.85f) ?: t.dim,
                         fontFamily = Plex, fontSize = 12.sp,
                     )
                 } else {
@@ -332,44 +333,60 @@ private fun HomeColumn(
             // اتجاه بديل (مش منشور): كل صلاة كارت لوحده بمنظرها، في صف أفقي
             if (prayerCardsOverride) {
                 val cards = day?.times.orEmpty()
+                // الصف بيدور على الصلاة الجاية، فهي أول كارت من الأول
+                val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth(),
+                    state = cardsState,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(cards.size) { i ->
-                        val p = cards[i]
+                    val curIdx = cards.indexOfFirst { it.key == next?.prayer?.key }.coerceAtLeast(0)
+                    val ordered = cards.drop(curIdx) + cards.take(curIdx)
+                    items(ordered.size) { i ->
+                        val p = ordered[i]
                         val on = next?.prayer?.key == p.key
                         val cardsDark = base.bg == androidx.compose.ui.graphics.Color(0xFF000000)
                         val sky = prayerSkyFor(p.key, cardsDark, 0)
                         Box(
-                            Modifier.width(104.dp).fillParentMaxHeight(1f)
-                                .clip(RoundedCornerShape(18.dp)),
+                            Modifier.width(122.dp).height(212.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(t.bg)
+                                .border(1.dp, if (on) t.accent else t.line, RoundedCornerShape(18.dp)),
                         ) {
-                            PrayerScene(0, p.key, cardsDark, Modifier.fillMaxSize())
-                            Column(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    p.name,
-                                    color = sky.onSky,
-                                    fontFamily = Kufi,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    formatClock(p.time),
-                                    color = sky.onSky.copy(alpha = 0.78f),
-                                    fontFamily = Kufi,
-                                    fontSize = 12.sp,
-                                )
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(16.dp))) {
+                                    PrayerScene(0, p.key, cardsDark, Modifier.fillMaxSize(), arch = false)
+                                    // المشهد بيدوب في لون الكارت بدل ما يقف على خط
+                                    Box(
+                                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp)
+                                            .background(
+                                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                    listOf(androidx.compose.ui.graphics.Color.Transparent, t.bg),
+                                                ),
+                                            ),
+                                    )
+                                }
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        p.name,
+                                        color = if (on) t.accent else t.fg,
+                                        fontFamily = Kufi,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        formatClock(p.time),
+                                        color = t.dim,
+                                        fontFamily = Kufi,
+                                        fontSize = 12.sp,
+                                    )
+                                }
                             }
-                            if (on) Box(
-                                Modifier.fillMaxSize()
-                                    .border(2.dp, t.accent, RoundedCornerShape(18.dp)),
-                            )
                         }
                     }
                 }
@@ -416,6 +433,9 @@ internal var sceneStyleOverride: Int = 0
 
 /** اتجاه الكروت الأفقية — رندر تجريبي بس، مش منشور. */
 internal var prayerCardsOverride: Boolean = false
+
+/** نسخة تانية: الكروت هي العنصر الأساسي والهيرو بقى هيدر صغير. */
+internal var compactHeroOverride: Boolean = false
 
 private fun secOfDay(): Int {
     clockOverride?.let { return it() }

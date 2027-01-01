@@ -51,6 +51,8 @@ fun AlarmSetupScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     var exact by remember { mutableStateOf(PrayerAlarms.exactAllowed(context)) }
     var battery by remember { mutableStateOf(PrayerAlarms.batteryAllowed(context)) }
+    val prefs = remember { com.qafost.nabd.data.Prefs(context) }
+    var health by remember { mutableStateOf(PrayerAlarms.health(context, prefs)) }
 
     // الحالة بتتحدّث لما يرجع من إعدادات النظام
     LaunchedEffect(Unit) {
@@ -58,6 +60,7 @@ fun AlarmSetupScreen(onClose: () -> Unit) {
             delay(700)
             exact = PrayerAlarms.exactAllowed(context)
             battery = PrayerAlarms.batteryAllowed(context)
+            health = PrayerAlarms.health(context, prefs)
         }
     }
 
@@ -113,9 +116,53 @@ fun AlarmSetupScreen(onClose: () -> Unit) {
             "لو الاتنين مسموحين، الأذان هييجي في ميعاده بالثانية حتى لو التطبيق مقفول أو الموبايل نايم.",
             color = t.dim2, fontFamily = Plex, fontSize = 12.sp, lineHeight = 19.sp,
         )
+        Spacer(Modifier.height(18.dp))
+        // فحص ذاتي: الأرقام دي من الجهاز نفسه، مش من التوقعات
+        Text("آخر حاجة حصلت فعليًا", color = t.fg, fontFamily = Kufi, fontSize = 15.sp)
+        Spacer(Modifier.height(10.dp))
+        HealthRow("الجاي", health.nextLabel, health.nextAt)
+        HealthRow("آخر منبه اتظبط", health.lastArmedLabel, health.lastArmedAt)
+        HealthRow("آخر أذان وصل", health.lastFiredLabel, health.lastFiredAt)
+        if (!exact || !battery) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "طول ما فيه إذن ناقص فوق، التوقيت مش مضمون: النظام ممكن يأخّر الأذان دقايق أو يوقفه.",
+                color = t.warn, fontFamily = Plex, fontSize = 12.sp, lineHeight = 18.sp,
+            )
+        }
         Spacer(Modifier.weight(1f))
         AccentButton("تمام", Modifier.fillMaxWidth(), onClick = onClose)
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** سطر فحص: الاسم + وقت مقروء، أو «لسه» لو مفيش. */
+@Composable
+private fun HealthRow(title: String, label: String?, at: Long) {
+    val t = Tok
+    val stamp = if (at > 0L) {
+        runCatching {
+            java.text.SimpleDateFormat("d MMM · h:mm a", java.util.Locale("ar")).format(java.util.Date(at))
+        }.getOrDefault("")
+    } else ""
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, color = t.dim, fontFamily = Plex, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        Text(
+            // الاسم لوحده + الوقت والتاريخ من الجهاز. الوقت جوه label بيتشال عشان ميتكررش
+            // وميتلخبطش الترتيب في RTL.
+            run {
+                val name = label?.substringBefore(' ')
+                val parts = listOfNotNull(name, stamp.takeIf { it.isNotBlank() })
+                if (parts.isEmpty()) "لسه" else parts.joinToString(" · ")
+            },
+            color = if (label == null) t.dim2 else t.fg,
+            fontFamily = Plex,
+            fontSize = 12.sp,
+        )
     }
 }
 
