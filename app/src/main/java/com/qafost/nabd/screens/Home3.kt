@@ -236,7 +236,7 @@ private fun HomeColumn(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        "الأذان ${prayer?.let { clock12(it.time) } ?: ""}",
+                        "الأذان ${prayer?.let { formatClock(it.time) } ?: ""}",
                         color = t.dim, fontFamily = Plex, fontSize = 12.sp,
                     )
                 }
@@ -291,7 +291,7 @@ private fun HomeColumn(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        clock12(p.time),
+                        formatClock(p.time),
                         color = if (on) t.accent else t.dim,
                         fontFamily = Kufi, fontSize = 14.sp,
                     )
