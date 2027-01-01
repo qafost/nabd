@@ -27,6 +27,12 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.qafost.nabd.R
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,58 +56,103 @@ internal val Bar3Items = listOf<Triple<String, androidx.compose.ui.graphics.vect
 )
 
 /**
- * The floating capsule of the v3 design: one pill, hairline border, no shadow, five line icons
- * with their labels underneath. It floats above the content, it is not a docked panel.
+ * شريط v2 المعتمد: حوض زجاجي (blur حقيقي من Haze) بحواف مستديرة، خمس خانات بأيقونات Phosphor
+ * رفيعة وأسماؤها تحتها، والمواقيت في النص جوه دايرة بلون التطبيق. مفيش أي ظل.
  */
 @Composable
-fun CapsuleBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun CapsuleBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    hazeState: dev.chrisbanes.haze.HazeState? = null,
+    modifier: Modifier = Modifier,
+) {
     val t = Tok
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp)
-            .padding(bottom = inset + 18.dp),
+            .padding(start = 15.dp, end = 15.dp)
+            .padding(bottom = inset + 13.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(65.dp)
-                .clip(RoundedCornerShape(33.dp))
-                .background(t.bar)
-                .border(1.dp, t.barBorder, RoundedCornerShape(33.dp)),
+                .height(84.dp)
+                .clip(shape)
+                .then(
+                    if (hazeState != null) {
+                        // زجاج حقيقي: Haze بيعمل backdrop blur للمحتوى اللي تحت الشريط
+                        Modifier.hazeChild(
+                            hazeState,
+                            HazeStyle(
+                                backgroundColor = Color(0x33E9F4ED),
+                                tint = HazeTint(Color(0xB8FFFFFF)),
+                                blurRadius = 24.dp,
+                                noiseFactor = 0.05f,
+                            ),
+                        )
+                    } else {
+                        Modifier.background(Color(0xF2FFFFFF))
+                    },
+                )
+                .border(1.dp, t.accent.copy(alpha = 0.13f), shape),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            Bar3Items.forEach { (label, glyph, index) ->
-                val on = selected == index
+            Bar4Items.forEach { item ->
+                val on = selected == item.index
                 Column(
-                    Modifier
-                        .weight(1f)
-                        .clickable { onSelect(index) },
+                    Modifier.weight(1f).clickable { onSelect(item.index) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (glyph == null) {
-                        com.qafost.nabd.ui.BeadsGlyph(
-                            tint = if (on) t.accent else t.dim,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    } else {
-                        Icon(glyph, contentDescription = null, tint = if (on) t.accent else t.dim, modifier = Modifier.size(19.dp))
+                    // مساحة ثابتة لكل أيقونة: عشان كل الأسماء تقعد على نفس الخط
+                    Box(Modifier.height(46.dp), contentAlignment = Alignment.Center) {
+                        if (item.centre) {
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(t.accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(item.icon),
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        } else {
+                            Icon(
+                                painterResource(item.icon),
+                                contentDescription = null,
+                                tint = t.accent.copy(alpha = if (on) 1f else 0.55f),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        label,
-                        color = if (on) t.accent else t.dim,
+                        item.label,
+                        color = t.accent.copy(alpha = if (on) 1f else 0.5f),
                         fontFamily = Plex,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 10.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
         }
     }
 }
+
+/** خانات الشريط الخمس: أيقونات Phosphor (regular) بمساراتها الأصلية كـvector drawables. */
+internal data class Bar4Item(val label: String, val icon: Int, val index: Int, val centre: Boolean = false)
+
+internal val Bar4Items = listOf(
+    Bar4Item("القرآن", R.drawable.ic_ph_book, 0),
+    Bar4Item("الأذكار", R.drawable.ic_ph_pray, 1),
+    Bar4Item("المواقيت", R.drawable.ic_ph_clock, 2, centre = true),
+    Bar4Item("التسبيح", R.drawable.ic_ph_tap, 3),
+    Bar4Item("المزيد", R.drawable.ic_ph_more, 4),
+)
 
 /**
  * لوحة «المزيد» بشكل v3: كارت واحد فوق الشريط، سطور بخط شعري وأيقونات حديثة،

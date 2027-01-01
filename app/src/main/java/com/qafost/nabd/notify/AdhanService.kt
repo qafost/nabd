@@ -36,12 +36,14 @@ class AdhanService : Service() {
         val time = intent?.getStringExtra(EXTRA_TIME) ?: ""
         val sound = intent?.getStringExtra(EXTRA_SOUND) ?: "1"
         val key = intent?.getStringExtra(EXTRA_KEY) ?: ""
+        active = key
         startForeground(NOTIFICATION_ID, notification(name, time, key))
         play(sound)
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        active = null
         stopPlayback()
         super.onDestroy()
     }
@@ -76,6 +78,7 @@ class AdhanService : Service() {
     }
 
     private fun stopPlayback() {
+        active = null
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
@@ -125,6 +128,12 @@ class AdhanService : Service() {
         const val EXTRA_SOUND = "sound"
         const val EXTRA_KEY = "key"
         private const val NOTIFICATION_ID = 4242
+
+        /** مفتاح الصلاة اللي الأذان شغّال عليها دلوقتي، أو null لو مفيش أذان شغّال. */
+        private val activeState = androidx.compose.runtime.mutableStateOf<String?>(null)
+        var active: String?
+            get() = activeState.value
+            internal set(v) { activeState.value = v }
 
         /** Stop the adhan from anywhere in the app (the athan screen's «إيقاف الأذان»). */
         fun stop(context: Context) {

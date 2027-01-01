@@ -18,8 +18,8 @@ android {
         applicationId = "com.qafost.nabd"
         minSdk = 24
         targetSdk = 34
-        versionCode = 229
-        versionName = "1.11.25"
+        versionCode = 230
+        versionName = "1.11.26"
     }
 
     signingConfigs {
@@ -73,6 +73,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.airbnb.android:lottie-compose:6.4.0")
     implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("dev.chrisbanes.haze:haze:1.0.0")
     implementation("androidx.media3:media3-session:1.3.1")
     implementation("androidx.media3:media3-ui:1.3.1")
     implementation("androidx.work:work-runtime-ktx:2.9.0")

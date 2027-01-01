@@ -78,6 +78,7 @@ import com.qafost.nabd.ui.Plex
 import com.qafost.nabd.ui.Tok
 import com.qafost.nabd.ui.accentById
 import com.qafost.nabd.ui.setAccent
+import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -651,14 +652,22 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
 
     // مساحة الشريط العائم الحقيقية (ارتفاعه + حشوه + إنست النافي بار) + ١٦dp فاصل
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // مصدر الـblur للشريط الزجاجي: المحتوى اللي تحته بيتصوّر ويتعمله blur حقيقي (Haze)
+    val hazeState = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
     val barSpace = 65.dp + 18.dp + navInset + 16.dp
-    Box(Modifier.fillMaxSize().background(NabdTheme.colors.bg)) {
+    Box(
+        Modifier.fillMaxSize().background(
+            if (com.qafost.nabd.notify.AdhanService.active != null) androidx.compose.ui.graphics.Color(0xFF0A6236) else NabdTheme.colors.bg,
+        ),
+    ) {
         Column(Modifier.fillMaxSize().then(if (skyHome) Modifier else Modifier.statusBarsPadding())) {
             com.qafost.nabd.updates.UpdateBanner()
             Box(
-                Modifier.weight(1f).fillMaxWidth().then(
-                    if (route is Route.Tabs && tab != 0) Modifier.padding(bottom = barSpace) else Modifier,
-                ),
+                Modifier.weight(1f).fillMaxWidth()
+                    .then(if (route is Route.Tabs) Modifier.haze(hazeState) else Modifier)
+                    .then(
+                        if (route is Route.Tabs && tab != 0) Modifier.padding(bottom = barSpace) else Modifier,
+                    ),
             ) {
                 when (val r = route) {
                     is Route.Tabs -> when (tab) {
@@ -724,6 +733,7 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
                 }
                 com.qafost.nabd.screens.CapsuleBar(
                     selected = tab,
+                    hazeState = hazeState,
                     onSelect = { i ->
                         if (i == 4) {
                             moreOpen = !moreOpen
@@ -737,7 +747,8 @@ internal fun AppContent(state: AppState, onThemeMode: (String) -> Unit, openAdha
             }
         }
         CelebrateOverlay()
-        GuideBubble(
+        // فقاعة «نبض» مش بتظهر على الرئيسية — كانت بتغطي جدول المواقيت
+        if (!(route is Route.Tabs && tab == 2)) GuideBubble(
             prefs = state.prefs,
             screenKey = guideKey,
             modifier = Modifier

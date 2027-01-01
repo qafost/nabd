@@ -1,5 +1,7 @@
 package com.qafost.nabd.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -53,7 +56,22 @@ fun HomeTimes(
     onEditIqama: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    val t = Tok
+    val base = Tok
+    // حالة «الأذان دلوقتي»: نفس الشاشة بالحرف، بس الخلفية بتبقى أخضر غامق والقوس أبيض
+    // والعدّاد بيتحول لإقامة، والقايمة بتفضل زي ما هي.
+    val adhanKey = com.qafost.nabd.notify.AdhanService.active
+    val t = if (adhanKey == null) base else base.copy(
+        bg = androidx.compose.ui.graphics.Color.Transparent,
+        fg = androidx.compose.ui.graphics.Color.White,
+        fg2 = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f),
+        dim = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f),
+        dim2 = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.66f),
+        line = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f),
+        line2 = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.32f),
+        accent = androidx.compose.ui.graphics.Color.White,
+        onAccent = base.accent,
+        btnBorder = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.5f),
+    )
     var sec by remember { mutableIntStateOf(secOfDay()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -70,7 +88,66 @@ fun HomeTimes(
         (target - sec).coerceAtLeast(0)
     }
 
-    Column(Modifier.fillMaxSize().background(t.bg).padding(horizontal = 24.dp)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                if (adhanKey == null) {
+                    Brush.verticalGradient(
+                        listOf(base.accent.copy(alpha = 0.16f), base.accent.copy(alpha = 0.05f), androidx.compose.ui.graphics.Color.Transparent),
+                        startY = 0f,
+                        endY = 900f,
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(base.accent, androidx.compose.ui.graphics.Color(0xFF095C30), androidx.compose.ui.graphics.Color(0xFF0A6236)),
+                    )
+                },
+            ),
+    ) {
+        // شبكة النقط: في أعلى الشاشة بس وبتتلاشى قبل الاسم
+        Canvas(Modifier.fillMaxWidth().height(132.dp)) {
+            val step = 46f * density
+            val r = 2.6f * density
+            val dotColor = if (adhanKey == null) base.accent else androidx.compose.ui.graphics.Color.White
+            var y = 8f
+            while (y < size.height) {
+                val fade = (1f - y / size.height).coerceIn(0f, 1f)
+                var x = step / 2f
+                while (x < size.width) {
+                    drawCircle(dotColor.copy(alpha = 0.16f * fade * fade), r, androidx.compose.ui.geometry.Offset(x, y))
+                    x += step
+                }
+                y += step
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(com.qafost.nabd.ui.LocalTok provides t) {
+            HomeColumn(
+                t = t, base = base, adhanKey = adhanKey, day = day, next = next, left = left,
+                state = state, onOpenQibla = onOpenQibla, onPlayAdhan = onPlayAdhan,
+                onEditIqama = onEditIqama, onOpenSettings = onOpenSettings, sec = sec,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeColumn(
+    t: com.qafost.nabd.ui.Tokens,
+    base: com.qafost.nabd.ui.Tokens,
+    adhanKey: String?,
+    day: com.qafost.nabd.data.PrayerDay?,
+    next: com.qafost.nabd.data.NextPrayer?,
+    left: Int,
+    state: AppState,
+    onOpenQibla: () -> Unit,
+    onPlayAdhan: () -> Unit,
+    onEditIqama: () -> Unit,
+    onOpenSettings: () -> Unit,
+    sec: Int,
+) {
+    val rules = remember(state.prefs.revision) { Iqama.read(state.prefs) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -93,18 +170,77 @@ fun HomeTimes(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("الصلاة القادمة", color = t.dim, fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            next?.prayer?.name ?: "—",
-            color = t.fg, fontFamily = Kufi, fontSize = 50.sp, lineHeight = 56.sp,
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(countdown(left), color = t.accent, fontFamily = Kufi, fontSize = 29.sp)
-            Spacer(Modifier.width(10.dp))
-            Text("باقي على الأذان", color = t.dim, fontFamily = Plex, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp))
+        Spacer(Modifier.height(14.dp))
+        // الهيرو: القوس بيأطّر اسم الصلاة والعدّاد بس، ورجليه بتوقف فوق الأزرار
+        Box(Modifier.fillMaxWidth().height(250.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 1.2f * density
+                val top = 10f * density
+                val bottom = size.height - 2f * density
+                val inset = 42f * density
+                val archColor = if (adhanKey == null) base.accent.copy(alpha = 0.26f) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.34f)
+                val shoulder = size.height * 0.54f
+                val pull = shoulder - (shoulder - top) * 0.86f
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(inset, bottom)
+                    lineTo(inset, shoulder)
+                    cubicTo(inset, pull, size.width * 0.37f, top, size.width / 2f, top)
+                    cubicTo(size.width * 0.63f, top, size.width - inset, pull, size.width - inset, shoulder)
+                    lineTo(size.width - inset, bottom)
+                }
+                drawPath(
+                    path,
+                    archColor,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+                )
+                // تظليل خفيف جوه القوس بيدي عمق من غير أي ظل
+                val fill = if (adhanKey == null) base.accent.copy(alpha = 0.05f) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)
+                drawPath(path, fill)
+            }
+            Column(
+                Modifier.align(Alignment.Center).padding(top = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    if (adhanKey == null) "الصلاة القادمة" else "حان الآن",
+                    color = t.dim, fontFamily = Plex, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    next?.prayer?.name ?: "—",
+                    color = t.fg, fontFamily = Kufi, fontSize = 50.sp, lineHeight = 56.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                if (adhanKey == null) {
+                    Text(countdown(left), color = t.accent, fontFamily = Kufi, fontSize = 30.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text("باقي على الأذان", color = t.dim, fontFamily = Plex, fontSize = 12.sp)
+                } else {
+                    // الإقامة بعد كام — والوقت الأصلي للأذان تحته
+                    val prayer = next?.prayer
+                    val iq = prayer?.let { Iqama.at(it.time, rules[it.key] ?: Iqama.Rule()) }
+                    val mins = if (iq != null && prayer != null) Iqama.minutesBetween(prayer.time, iq) else null
+                    // عدّاد الإقامة الحي — نفس صيغة العدّاد التاني
+                    val iqLeft = if (mins != null && prayer != null && next != null && day != null) {
+                        val target = (day.minutesOf(prayer.time) + mins) * 60 +
+                            (if (next.tomorrow) 24 * 3600 else 0)
+                        (target - sec).let { if (it < 0 || it > mins * 60) mins * 60 else it }
+                    } else null
+                    Text(
+                        when {
+                            iqLeft != null -> "الإقامة بعد ${countdown(iqLeft)}"
+                            iq != null -> "الإقامة ${formatClock(iq)}"
+                            else -> "حان الآن وقت الصلاة"
+                        },
+                        color = t.fg, fontFamily = Kufi, fontSize = 22.sp,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        "الأذان ${prayer?.let { clock12(it.time) } ?: ""}",
+                        color = t.dim, fontFamily = Plex, fontSize = 12.sp,
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -116,12 +252,20 @@ fun HomeTimes(
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val iq = next?.let { Iqama.at(it.prayer.time, rules[it.prayer.key] ?: Iqama.Rule()) }
-            Text(
-                if (iq != null) "الإقامة ${formatClock(iq)}" else "اضبط وقت الإقامة",
-                color = if (iq != null) t.dim2 else t.dim,
-                fontFamily = Plex, fontSize = 11.sp,
-                modifier = Modifier.clickable { onEditIqama() },
-            )
+            // لسه زرار — السهم بيوضّح إنه بيتظبط منه وقت الإقامة
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onEditIqama() }
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    if (iq != null) "الإقامة ${formatClock(iq)}" else "اضبط وقت الإقامة",
+                    color = if (iq != null) t.dim else t.dim2,
+                    fontFamily = Plex, fontSize = 11.sp,
+                )
+                Text("‹", color = if (iq != null) t.dim else t.dim2, fontFamily = Plex, fontSize = 13.sp)
+            }
             Spacer(Modifier.weight(1f))
             Text(methodName(state.prefs.calcMethod), color = t.dim2, fontFamily = Plex, fontSize = 11.sp)
         }
@@ -159,7 +303,11 @@ fun HomeTimes(
     }
 }
 
+/** Test hook: fixes the wall clock so renders are deterministic. Never set in the app. */
+internal var clockOverride: (() -> Int)? = null
+
 private fun secOfDay(): Int {
+    clockOverride?.let { return it() }
     val c = Calendar.getInstance()
     return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND)
 }
